@@ -169,6 +169,20 @@ input[type="number"] { -moz-appearance: textfield; }
           <div class="user-role">Residente de obra</div>
         </div>
       </button>
+      <button class="user-card" onclick="selectUser('Jorge Parada Castelo')">
+        <div class="user-avatar">👷</div>
+        <div>
+          <div class="user-name">Jorge Parada Castelo</div>
+          <div class="user-role">Mantenimientos · Sonora</div>
+        </div>
+      </button>
+      <button class="user-card" onclick="selectUser('Cristhofer Leal')">
+        <div class="user-avatar">👷</div>
+        <div>
+          <div class="user-name">Cristhofer Leal</div>
+          <div class="user-role">Mantenimientos · Sinaloa</div>
+        </div>
+      </button>
     </div>
   </div>
 
@@ -204,13 +218,11 @@ input[type="number"] { -moz-appearance: textfield; }
         </div>
         <div class="field-group">
           <div class="label">Obra / Proyecto</div>
+          <input type="text" id="obraSearch" placeholder="Buscar código o cliente..." oninput="filterProyectos()" autocomplete="off" style="margin-bottom:8px;">
           <select id="obra" onchange="updateProgress()">
             <option value="">Selecciona...</option>
-            <option value="BADNAV26">BADNAV26 — Bodega Navarro</option>
-            <option value="BDACLAR26">BDACLAR26 — Barda Clarvi</option>
-            <option value="CERWALB26">CERWALB26 — Cerca Walbro</option>
-            <option value="PRS-EQUIPO">PRS — Herramienta y Equipo</option>
           </select>
+          <div id="obraEmptyMsg" class="hidden" style="font-size:12px;color:var(--text-secondary);margin-top:6px;">No tienes proyectos activos asignados. Avísale a Jorge si falta alguno.</div>
         </div>
         <div class="field-group">
           <div class="label">Método de captura</div>
@@ -322,11 +334,21 @@ input[type="number"] { -moz-appearance: textfield; }
 const SUPABASE_URL = 'https://kzeculiumpoaeoanwscd.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_i0WBoZq-Zyz1K_-bPysD4w_vUGbNQgS';
 const ADMIN = 'Jorge Parada';
-const RESIDENTES = ['Luis Castillo', 'Itzel Romero'];
+const RESIDENTES = ['Luis Castillo', 'Itzel Romero', 'Jorge Parada Castelo', 'Cristhofer Leal'];
+
+// Código de responsable en la tabla solicitudes (para filtrar v_proyectos_gastos).
+// Luis Castillo no tiene código propio todavía (sin obras activas asignadas) -> ve lista vacía.
+const RESPONSABLE_CODE = {
+  'Itzel Romero': 'IR',
+  'Jorge Parada Castelo': 'JPC',
+  'Cristhofer Leal': 'CF',
+  'Luis Castillo': null
+};
 
 let currentUser = null;
 let currentTab = 'foto';
 let extractedData = {};
+let proyectosCache = [];
 
 // ── SELECCIÓN DE USUARIO ──
 function selectUser(nombre) {
@@ -357,6 +379,55 @@ function iniciarApp() {
   }
 
   showMainTab('gasto');
+  cargarProyectos();
+}
+
+// ── PROYECTOS (dinámico desde v_proyectos_gastos, filtrado por responsable) ──
+async function cargarProyectos() {
+  const selectEl = document.getElementById('obra');
+  selectEl.innerHTML = '<option value="">Cargando...</option>';
+
+  let url = `${SUPABASE_URL}/rest/v1/v_proyectos_gastos?select=codigo,nombre,unidad_negocio,responsable&order=codigo.asc`;
+  if (currentUser !== ADMIN) {
+    const code = RESPONSABLE_CODE[currentUser];
+    if (!code) {
+      proyectosCache = [];
+      renderProyectoOptions([]);
+      return;
+    }
+    url += `&responsable=eq.${code}`;
+  }
+
+  try {
+    const r = await fetch(url, {
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+    });
+    proyectosCache = await r.json();
+  } catch (e) {
+    proyectosCache = [];
+  }
+  document.getElementById('obraSearch').value = '';
+  renderProyectoOptions(proyectosCache);
+}
+
+function renderProyectoOptions(lista) {
+  const selectEl = document.getElementById('obra');
+  const emptyMsg = document.getElementById('obraEmptyMsg');
+  const valorPrevio = selectEl.value;
+  selectEl.innerHTML = '<option value="">Selecciona...</option>' +
+    lista.map(p => `<option value="${p.codigo}">${p.codigo} — ${p.nombre}</option>`).join('');
+  if (lista.some(p => p.codigo === valorPrevio)) selectEl.value = valorPrevio;
+  emptyMsg.classList.toggle('hidden', proyectosCache.length > 0);
+  updateProgress();
+}
+
+function filterProyectos() {
+  const q = document.getElementById('obraSearch').value.trim().toLowerCase();
+  if (!q) { renderProyectoOptions(proyectosCache); return; }
+  const filtrado = proyectosCache.filter(p =>
+    p.codigo.toLowerCase().includes(q) || p.nombre.toLowerCase().includes(q)
+  );
+  renderProyectoOptions(filtrado);
 }
 
 // ── TABS PRINCIPALES ──
