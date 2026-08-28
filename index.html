@@ -388,24 +388,39 @@ async function cargarProyectos() {
   selectEl.innerHTML = '<option value="">Cargando...</option>';
 
   let url = `${SUPABASE_URL}/rest/v1/v_proyectos_gastos?select=codigo,nombre,unidad_negocio,responsable&order=codigo.asc`;
+  let incluirFijos = true;
   if (currentUser !== ADMIN) {
     const code = RESPONSABLE_CODE[currentUser];
     if (!code) {
-      proyectosCache = [];
-      renderProyectoOptions([]);
-      return;
+      url = null;
+    } else {
+      url += `&responsable=eq.${code}`;
     }
-    url += `&responsable=eq.${code}`;
   }
 
+  let deSolicitudes = [];
   try {
-    const r = await fetch(url, {
+    if (url) {
+      const r = await fetch(url, {
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+      });
+      deSolicitudes = await r.json();
+    }
+  } catch (e) {
+    deSolicitudes = [];
+  }
+
+  let fijos = [];
+  try {
+    const rFijos = await fetch(`${SUPABASE_URL}/rest/v1/proyectos_fijos?select=codigo,nombre&activo=eq.true&usuarios=cs.{${encodeURIComponent(currentUser)}}`, {
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
     });
-    proyectosCache = await r.json();
+    fijos = await rFijos.json();
   } catch (e) {
-    proyectosCache = [];
+    fijos = [];
   }
+
+  proyectosCache = [...fijos, ...deSolicitudes];
   document.getElementById('obraSearch').value = '';
   renderProyectoOptions(proyectosCache);
 }
