@@ -142,48 +142,23 @@ input[type="number"] { -moz-appearance: textfield; }
 <body>
 <div class="app">
 
-  <!-- ── PANTALLA DE SELECCIÓN DE USUARIO ── -->
-  <div id="userSelectScreen" class="user-select-screen">
+  <!-- ── PANTALLA DE LOGIN ── -->
+  <div id="loginScreen" class="user-select-screen">
     <div class="user-select-logo">🧾</div>
     <div class="user-select-title">PRS Gastos</div>
-    <div class="user-select-sub">¿Quién eres?</div>
-    <div class="user-list">
-      <button class="user-card admin" onclick="selectUser('Jorge Parada')">
-        <div class="user-avatar">👤</div>
-        <div>
-          <div class="user-name">Jorge Parada</div>
-          <div class="user-role">Director · acceso completo</div>
-        </div>
-      </button>
-      <button class="user-card" onclick="selectUser('Luis Castillo')">
-        <div class="user-avatar">👷</div>
-        <div>
-          <div class="user-name">Luis Castillo</div>
-          <div class="user-role">Residente de obra</div>
-        </div>
-      </button>
-      <button class="user-card" onclick="selectUser('Itzel Romero')">
-        <div class="user-avatar">👷</div>
-        <div>
-          <div class="user-name">Itzel Romero</div>
-          <div class="user-role">Residente de obra</div>
-        </div>
-      </button>
-      <button class="user-card" onclick="selectUser('Jorge Parada Castelo')">
-        <div class="user-avatar">👷</div>
-        <div>
-          <div class="user-name">Jorge Parada Castelo</div>
-          <div class="user-role">Mantenimientos · Sonora</div>
-        </div>
-      </button>
-      <button class="user-card" onclick="selectUser('Cristhofer Leal')">
-        <div class="user-avatar">👷</div>
-        <div>
-          <div class="user-name">Cristhofer Leal</div>
-          <div class="user-role">Mantenimientos · Sinaloa</div>
-        </div>
-      </button>
-    </div>
+    <div class="user-select-sub">Inicia sesión con tu cuenta</div>
+    <form id="loginForm" style="width:100%;display:flex;flex-direction:column;gap:10px;" autocomplete="on">
+      <div class="field-group" style="margin-bottom:0">
+        <div class="label">Correo</div>
+        <input type="email" id="loginEmail" autocomplete="username" required>
+      </div>
+      <div class="field-group" style="margin-bottom:0">
+        <div class="label">Contraseña</div>
+        <input type="password" id="loginPassword" autocomplete="current-password" required>
+      </div>
+      <div class="error-msg" id="loginError"></div>
+      <button type="submit" class="btn-primary" id="loginSubmit" style="margin-top:4px">Entrar</button>
+    </form>
   </div>
 
   <!-- ── APP PRINCIPAL ── -->
@@ -193,11 +168,11 @@ input[type="number"] { -moz-appearance: textfield; }
         <div class="header-title">PRS Gastos</div>
         <div class="header-sub">PRS Construcciones</div>
       </div>
-      <div class="header-user" onclick="cambiarUsuario()">
+      <div class="header-user" onclick="cerrarSesion()">
         <div class="header-avatar">👤</div>
         <div>
           <div class="header-name" id="headerName"></div>
-          <div class="header-switch">Cambiar</div>
+          <div class="header-switch">Cerrar sesión</div>
         </div>
       </div>
     </div>
@@ -345,45 +320,144 @@ const RESPONSABLE_CODE = {
   'Luis Castillo': null
 };
 
+// Cuenta de Supabase Auth (correo) -> nombre que usa la app. Cada quien entra con SU
+// cuenta, así se elimina la confusión de cargar gasto a nombre de otra persona
+// (antes era un simple selector de nombre, sin verificación real).
+const EMAIL_TO_NAME = {
+  'jorgeparadars@gmail.com': 'Jorge Parada',
+  'itzel.ro.rz@hotmail.com': 'Itzel Romero',
+  'proyectos1@prsconstrucciones.com': 'Luis Castillo',
+  'proyectos2@prsconstrucciones.com': 'Jorge Parada Castelo',
+  'prs.mantenimientos@gmail.com': 'Cristhofer Leal'
+};
+
 let currentUser = null;
 let currentTab = 'foto';
 let extractedData = {};
 let proyectosCache = [];
 
-// ── SELECCIÓN DE USUARIO ──
-function selectUser(nombre) {
-  currentUser = nombre;
-  localStorage.setItem('prs_user', nombre);
-  iniciarApp();
+// ── SESIÓN (Supabase Auth) ──
+const SESSION_KEY = 'prs_gastos_session';
+let SESSION = null;
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function saveSession(s) {
+  SESSION = s;
+  localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+}
+function clearSession() {
+  SESSION = null;
+  localStorage.removeItem(SESSION_KEY);
 }
 
-function cambiarUsuario() {
-  localStorage.removeItem('prs_user');
-  currentUser = null;
-  document.getElementById('userSelectScreen').classList.remove('hidden');
+async function authRequest(grantType, body) {
+  const resp = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${grantType}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+    body: JSON.stringify(body)
+  });
+  const data = await resp.json();
+  if (!resp.ok) throw new Error(data.error_description || data.msg || 'Error de autenticación');
+  return data;
+}
+
+async function doLogin(email, password) {
+  const data = await authRequest('password', { email, password });
+  saveSession({
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    expires_at: Date.now() + (data.expires_in * 1000),
+    email: data.user?.email || email
+  });
+}
+
+async function doRefresh() {
+  const s = loadSession();
+  if (!s || !s.refresh_token) return false;
+  try {
+    const data = await authRequest('refresh_token', { refresh_token: s.refresh_token });
+    saveSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+      expires_at: Date.now() + (data.expires_in * 1000),
+      email: data.user?.email || s.email
+    });
+    return true;
+  } catch (e) {
+    clearSession();
+    return false;
+  }
+}
+
+// Devuelve true si hay sesión válida (refrescando si está por expirar), false si no.
+async function ensureSession() {
+  const s = loadSession();
+  if (!s) return false;
+  SESSION = s;
+  if (Date.now() > s.expires_at - 2 * 60 * 1000) {
+    return await doRefresh();
+  }
+  return true;
+}
+
+function authHeaders(extra) {
+  return Object.assign({ 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SESSION.access_token}` }, extra || {});
+}
+
+// ── LOGIN / LOGOUT ──
+function showLogin(msg) {
+  document.getElementById('loginScreen').classList.remove('hidden');
   document.getElementById('mainApp').classList.add('hidden');
+  const err = document.getElementById('loginError');
+  if (msg) { err.textContent = msg; err.classList.add('visible'); }
+  else { err.classList.remove('visible'); }
+}
+
+function cerrarSesion() {
+  clearSession();
+  currentUser = null;
+  showLogin();
 }
 
 function iniciarApp() {
-  document.getElementById('userSelectScreen').classList.add('hidden');
+  currentUser = EMAIL_TO_NAME[SESSION.email] || SESSION.email;
+  document.getElementById('loginScreen').classList.add('hidden');
   document.getElementById('mainApp').classList.remove('hidden');
   document.getElementById('headerName').textContent = currentUser.split(' ')[0];
   document.getElementById('residenteDisplay').textContent = currentUser;
 
-  // Si es admin, mostrar pestaña de saldos con 3 columnas
   const nav = document.getElementById('mainNav');
-  if (currentUser === ADMIN) {
-    nav.className = 'main-nav two-cols';
-  } else {
-    nav.className = 'main-nav two-cols';
-  }
+  nav.className = 'main-nav two-cols';
 
   showMainTab('gasto');
   cargarProyectos();
 }
 
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const btn = document.getElementById('loginSubmit');
+  btn.disabled = true;
+  btn.textContent = 'Entrando...';
+  try {
+    await doLogin(email, password);
+    iniciarApp();
+  } catch (err) {
+    showLogin(err.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos.' : err.message);
+  }
+  btn.disabled = false;
+  btn.textContent = 'Entrar';
+});
+
 // ── PROYECTOS (dinámico desde v_proyectos_gastos, filtrado por responsable) ──
 async function cargarProyectos() {
+  if (!(await ensureSession())) { showLogin('Tu sesión expiró, entra de nuevo.'); return; }
   const selectEl = document.getElementById('obra');
   selectEl.innerHTML = '<option value="">Cargando...</option>';
 
@@ -402,7 +476,7 @@ async function cargarProyectos() {
   try {
     if (url) {
       const r = await fetch(url, {
-        headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+        headers: authHeaders()
       });
       deSolicitudes = await r.json();
     }
@@ -413,7 +487,7 @@ async function cargarProyectos() {
   let fijos = [];
   try {
     const rFijos = await fetch(`${SUPABASE_URL}/rest/v1/proyectos_fijos?select=codigo,nombre&activo=eq.true&usuarios=cs.{${encodeURIComponent(currentUser)}}`, {
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+      headers: authHeaders()
     });
     fijos = await rFijos.json();
   } catch (e) {
@@ -459,19 +533,21 @@ async function cargarSaldos() {
   const content = document.getElementById('saldosContent');
   content.innerHTML = '<div class="saldo-loading">Cargando saldos...</div>';
 
+  if (!(await ensureSession())) { showLogin('Tu sesión expiró, entra de nuevo.'); return; }
+
   const esAdmin = currentUser === ADMIN;
   const residentes = esAdmin ? [ADMIN, ...RESIDENTES] : [currentUser];
 
   try {
     // Traer todos los gastos
     const rGastos = await fetch(`${SUPABASE_URL}/rest/v1/gastos?select=residente,monto`, {
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+      headers: authHeaders()
     });
     const gastos = await rGastos.json();
 
     // Traer todas las entregas
     const rEntregas = await fetch(`${SUPABASE_URL}/rest/v1/entregas?select=residente,monto,nota,fecha&order=fecha.desc`, {
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+      headers: authHeaders()
     });
     const entregas = await rEntregas.json();
 
@@ -565,6 +641,7 @@ async function cargarSaldos() {
 }
 
 async function registrarEntrega() {
+  if (!(await ensureSession())) { showLogin('Tu sesión expiró, entra de nuevo.'); return; }
   const residente = document.getElementById('entregaResidente').value;
   const monto = parseFloat(document.getElementById('entregaMonto').value);
   const nota = document.getElementById('entregaNota').value.trim();
@@ -579,12 +656,10 @@ async function registrarEntrega() {
   try {
     const resp = await fetch(`${SUPABASE_URL}/rest/v1/entregas`, {
       method: 'POST',
-      headers: {
+      headers: authHeaders({
         'Content-Type': 'application/json',
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`,
         'Prefer': 'return=minimal'
-      },
+      }),
       body: JSON.stringify({
         residente,
         monto,
@@ -737,6 +812,7 @@ function showError(msg) {
 }
 
 async function registrarGasto() {
+  if (!(await ensureSession())) { showLogin('Tu sesión expiró, entra de nuevo.'); return; }
   const obra = document.getElementById('obra').value;
   if (!obra) { showError('Selecciona una obra.'); return; }
 
@@ -775,12 +851,10 @@ async function registrarGasto() {
   try {
     const resp = await fetch(`${SUPABASE_URL}/rest/v1/gastos`, {
       method: 'POST',
-      headers: {
+      headers: authHeaders({
         'Content-Type': 'application/json',
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`,
         'Prefer': 'return=minimal'
-      },
+      }),
       body: JSON.stringify(record)
     });
     if (resp.ok || resp.status === 201) {
@@ -828,11 +902,14 @@ function nuevoGasto() {
 }
 
 // ── INIT ──
-const savedUser = localStorage.getItem('prs_user');
-if (savedUser) {
-  currentUser = savedUser;
-  iniciarApp();
-}
+(async () => {
+  const ok = await ensureSession();
+  if (ok) {
+    iniciarApp();
+  } else {
+    showLogin();
+  }
+})();
 </script>
 </body>
 </html>
