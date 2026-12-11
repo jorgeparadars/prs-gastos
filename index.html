@@ -137,15 +137,46 @@ input[type="number"] { -moz-appearance: textfield; }
 .historial-monto { font-size: 14px; font-weight: 700; }
 .historial-monto.entrega { color: var(--green); }
 .historial-monto.gasto { color: var(--orange); }
+
+/* ── v2: cajas, factura, arqueo ── */
+.toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 13px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.toggle-row span { font-size: 14px; color: var(--text); }
+.toggle-row small { display: block; font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+.switch { width: 42px; height: 24px; border-radius: 12px; background: #ddd; position: relative; transition: background 0.15s; flex-shrink: 0; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+.switch.on { background: var(--orange); }
+.switch.on::after { left: 21px; }
+.caja-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.caja-chip { padding: 9px 14px; border-radius: 20px; border: 1.5px solid var(--border); background: var(--bg); font-size: 13px; cursor: pointer; font-family: inherit; color: var(--text); }
+.caja-chip.active { border-color: var(--orange); background: var(--orange-light); color: var(--orange-dark); font-weight: 600; }
+.arqueo-box { display: flex; gap: 8px; margin-top: 10px; }
+.arqueo-box input { flex: 1; }
+.arqueo-box button { width: auto; padding: 0 14px; margin-top: 0; font-size: 13px; }
+.arqueo-result { font-size: 12px; margin-top: 6px; color: var(--text-secondary); }
+.arqueo-result.dif { color: #c0392b; font-weight: 600; }
+.arqueo-result.ok { color: var(--green); font-weight: 600; }
+.badge-factura { font-size: 10px; background: #eef3ff; color: #3355aa; padding: 1px 6px; border-radius: 8px; margin-left: 4px; }
+input[type="date"], input[type="email"], input[type="password"] { width: 100%; padding: 11px 13px; font-size: 15px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font-family: inherit; outline: none; }
+.hidden { display: none !important; }
+.unit-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 1.25rem 0; background: var(--bg); }
+.unit-btn { padding: 10px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--bg); font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; color: var(--text-secondary); letter-spacing: 0.04em; }
+.unit-btn.active { border-color: var(--orange); background: var(--orange-light); color: var(--orange-dark); }
+.viaje-row { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; background: var(--bg-secondary); }
+.viaje-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.viaje-grid input, .viaje-row select { font-size: 14px; padding: 9px 10px; }
+.link-btn { background: none; border: none; color: var(--orange-dark); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; padding: 6px 0; }
+.rep-item { padding: 10px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+.rep-item b { font-weight: 600; }
+.rep-meta { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
 </style>
 </head>
 <body>
 <div class="app">
 
-  <!-- ── PANTALLA DE LOGIN ── -->
+  <!-- ── LOGIN ── -->
   <div id="loginScreen" class="user-select-screen">
     <div class="user-select-logo">🧾</div>
-    <div class="user-select-title">PRS Gastos</div>
+    <div class="user-select-title">PRS Efectivo</div>
     <div class="user-select-sub">Inicia sesión con tu cuenta</div>
     <form id="loginForm" style="width:100%;display:flex;flex-direction:column;gap:10px;" autocomplete="on">
       <div class="field-group" style="margin-bottom:0">
@@ -161,12 +192,12 @@ input[type="number"] { -moz-appearance: textfield; }
     </form>
   </div>
 
-  <!-- ── APP PRINCIPAL ── -->
+  <!-- ── APP ── -->
   <div id="mainApp" class="hidden">
     <div class="header">
       <div>
-        <div class="header-title">PRS Gastos</div>
-        <div class="header-sub">PRS Construcciones</div>
+        <div class="header-title">PRS Efectivo</div>
+        <div class="header-sub" id="headerSub">Grupo PRS</div>
       </div>
       <div class="header-user" onclick="cerrarSesion()">
         <div class="header-avatar">👤</div>
@@ -177,43 +208,40 @@ input[type="number"] { -moz-appearance: textfield; }
       </div>
     </div>
 
-    <div class="main-nav" id="mainNav">
-      <button class="nav-btn active" onclick="showMainTab('gasto')">📝 Gasto</button>
-      <button class="nav-btn" onclick="showMainTab('saldos')">💰 Saldo</button>
+    <div class="unit-bar hidden" id="unitBar">
+      <button class="unit-btn" data-u="PRS Construcciones" onclick="elegirUnidad('PRS Construcciones')">PRS</button>
+      <button class="unit-btn" data-u="Constructora EOMA" onclick="elegirUnidad('Constructora EOMA')">EOMA</button>
     </div>
-
+    <div class="main-nav two-cols" id="mainNav">
+      <button class="nav-btn active" data-tab="gasto" onclick="showMainTab('gasto')">📝 Gasto</button>
+      <button class="nav-btn hidden" data-tab="maq" id="navMaq" onclick="showMainTab('maq')">🚜 Maquinaria</button>
+      <button class="nav-btn" data-tab="saldos" onclick="showMainTab('saldos')">💰 Caja</button>
+    </div>
     <div class="status-bar"><div class="status-fill" id="statusFill"></div></div>
 
     <!-- ── TAB GASTO ── -->
     <div id="tabGasto">
       <div class="screen" id="screenForm">
-        <div class="field-group">
-          <div class="label">Residente</div>
-          <div id="residenteDisplay" style="padding:11px 13px;font-size:15px;border:1px solid var(--border);border-radius:10px;color:var(--text);background:var(--bg-secondary);"></div>
+
+        <div class="field-group" id="cajaGroup">
+          <div class="label">Caja de donde sale el dinero</div>
+          <div class="caja-chips" id="cajaChips"></div>
         </div>
+
         <div class="field-group">
-          <div class="label">Obra / Proyecto</div>
+          <div class="label">Obra / Proyecto <span id="obraOpcional" class="hidden" style="text-transform:none;font-weight:400">(opcional en EOMA)</span></div>
           <input type="text" id="obraSearch" placeholder="Buscar código o cliente..." oninput="filterProyectos()" autocomplete="off" style="margin-bottom:8px;">
           <select id="obra" onchange="updateProgress()">
             <option value="">Selecciona...</option>
           </select>
-          <div id="obraEmptyMsg" class="hidden" style="font-size:12px;color:var(--text-secondary);margin-top:6px;">No tienes proyectos activos asignados. Avísale a Jorge si falta alguno.</div>
         </div>
+
         <div class="field-group">
           <div class="label">Método de captura</div>
           <div class="capture-tabs">
-            <div class="capture-tab active" onclick="switchTab('foto')">
-              <span class="capture-tab-icon">📷</span>
-              <span>Foto ticket</span>
-            </div>
-            <div class="capture-tab" onclick="switchTab('voz')">
-              <span class="capture-tab-icon">🎤</span>
-              <span>Dictado</span>
-            </div>
-            <div class="capture-tab" onclick="switchTab('manual')">
-              <span class="capture-tab-icon">⌨️</span>
-              <span>Manual</span>
-            </div>
+            <div class="capture-tab active" onclick="switchTab('foto')"><span class="capture-tab-icon">📷</span><span>Foto ticket</span></div>
+            <div class="capture-tab" onclick="switchTab('voz')"><span class="capture-tab-icon">🎤</span><span>Dictado</span></div>
+            <div class="capture-tab" onclick="switchTab('manual')"><span class="capture-tab-icon">⌨️</span><span>Manual</span></div>
           </div>
 
           <div class="capture-panel active" id="panelFoto">
@@ -223,65 +251,59 @@ input[type="number"] { -moz-appearance: textfield; }
               <input type="file" accept="image/*" capture="environment" id="fileInput" onchange="handlePhoto(this)">
             </div>
             <img id="photoPreview" class="photo-preview">
-            <div class="ai-loading" id="aiLoading">
-              <div class="spinner"></div>
-              <p>Leyendo ticket con IA...</p>
-            </div>
-            <div class="ai-result" id="aiResult">
-              <div class="ai-tag">✨ Extraído por IA</div>
-              <div id="aiRows"></div>
-            </div>
+            <div class="ai-loading" id="aiLoading"><div class="spinner"></div><p>Leyendo ticket con IA...</p></div>
           </div>
 
           <div class="capture-panel" id="panelVoz">
-            <div class="field-group" style="margin-bottom:0">
-              <textarea id="textoVoz" placeholder='Dicta con Typeless o escribe: "850 pesos ferretería López materiales"' oninput="updateCharCount(this)"></textarea>
-              <div class="char-count" id="charCount">0 caracteres</div>
-            </div>
+            <textarea id="textoVoz" placeholder='Dicta o escribe: "850 pesos ferretería López, clavos y alambre"'></textarea>
             <button class="btn-secondary" onclick="procesarTexto()">✨ Interpretar con IA</button>
-            <div class="ai-loading" id="aiLoadingVoz">
-              <div class="spinner"></div>
-              <p>Interpretando con IA...</p>
-            </div>
-            <div class="ai-result" id="aiResultVoz">
-              <div class="ai-tag">✨ Extraído por IA</div>
-              <div id="aiRowsVoz"></div>
-            </div>
+            <div class="ai-loading" id="aiLoadingVoz"><div class="spinner"></div><p>Interpretando con IA...</p></div>
           </div>
 
-          <div class="capture-panel" id="panelManual">
-            <div class="field-group">
-              <div class="label">Categoría</div>
-              <select id="categoriaManual">
-                <option value="">Selecciona...</option>
-                <option value="Materiales">Materiales</option>
-                <option value="Mano de obra">Mano de obra</option>
-                <option value="Herramienta">Herramienta</option>
-                <option value="Mantenimiento">Mantenimiento</option>
-                <option value="Transporte">Transporte</option>
-                <option value="Viáticos">Viáticos</option>
-                <option value="Otros">Otros</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <div class="label">Proveedor</div>
-              <input type="text" id="proveedorManual" placeholder="Nombre del proveedor">
-            </div>
-            <div class="field-group">
-              <div class="label">Concepto</div>
-              <input type="text" id="conceptoManual" placeholder="¿Qué se compró o pagó?">
-            </div>
-            <div class="field-group" style="margin-bottom:0">
-              <div class="label">Monto ($)</div>
-              <input type="number" id="montoManual" placeholder="0.00" step="0.01" min="0">
+          <div class="capture-panel" id="panelManual"><div style="font-size:13px;color:var(--text-secondary);padding:4px 2px">Llena los campos de abajo.</div></div>
+        </div>
+
+        <!-- Campos editables (los llena la IA o el usuario) -->
+        <div id="camposGasto">
+          <div class="field-group">
+            <div class="label">Monto ($)</div>
+            <input type="number" id="fMonto" placeholder="0.00" step="0.01" min="0" oninput="updateProgress()">
+          </div>
+          <div class="field-group">
+            <div class="label">Proveedor / a quién se pagó</div>
+            <input type="text" id="fProveedor" placeholder="Ej: Ferretería López">
+          </div>
+          <div class="field-group">
+            <div class="label">Concepto</div>
+            <input type="text" id="fConcepto" placeholder="¿Qué se compró o pagó?">
+          </div>
+          <div class="field-group">
+            <div class="label">Categoría</div>
+            <select id="fCategoria">
+              <option value="Materiales">Materiales</option>
+              <option value="Mano de obra">Mano de obra</option>
+              <option value="Herramienta">Herramienta</option>
+              <option value="Mantenimiento">Mantenimiento</option>
+              <option value="Transporte">Transporte</option>
+              <option value="Combustible">Combustible</option>
+              <option value="Viáticos">Viáticos</option>
+              <option value="Otros" selected>Otros</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <div class="label">Fecha</div>
+            <input type="date" id="fFecha">
+          </div>
+          <div class="field-group">
+            <div class="toggle-row" onclick="toggleFactura()">
+              <div><span>¿Tiene factura?</span><small>Actívalo si este pago en efectivo sí se facturó</small></div>
+              <div class="switch" id="switchFactura"></div>
             </div>
           </div>
         </div>
 
         <div class="error-msg" id="errorMsg"></div>
-        <button class="btn-primary" id="btnRegistrar" onclick="registrarGasto()">
-          ✓ Registrar gasto
-        </button>
+        <button class="btn-primary" id="btnRegistrar" onclick="registrarGasto()">✓ Registrar gasto</button>
       </div>
 
       <div class="screen hidden" id="screenSuccess">
@@ -297,116 +319,123 @@ input[type="number"] { -moz-appearance: textfield; }
 
     <!-- ── TAB SALDOS ── -->
     <div id="tabSaldos" class="hidden">
-      <div class="screen" id="screenSaldos">
-        <div id="saldosContent"><div class="saldo-loading">Cargando saldos...</div></div>
+      <div class="screen"><div id="saldosContent"><div class="saldo-loading">Cargando...</div></div></div>
+    </div>
+
+    <!-- ── TAB MAQUINARIA EOMA ── -->
+    <div id="tabMaq" class="hidden">
+      <div class="screen" id="maqForm">
+        <div class="field-group"><div class="label">Fecha</div><input type="date" id="mFecha"></div>
+        <div class="field-group"><div class="label">Máquina</div><div class="caja-chips" id="mMaqChips"></div></div>
+        <div class="field-group"><div class="label">¿Trabajó?</div>
+          <div class="caja-chips" id="mEstadoChips">
+            <button class="caja-chip" data-e="trabajo" onclick="mSetEstado('trabajo')">Sí trabajó</button>
+            <button class="caja-chip" data-e="sin_trabajo" onclick="mSetEstado('sin_trabajo')">No trabajó</button>
+            <button class="caja-chip" data-e="taller" onclick="mSetEstado('taller')">En taller</button>
+          </div>
+        </div>
+
+        <div id="mTrabajo" class="hidden">
+          <div class="field-group"><div class="label">Obra / cliente</div>
+            <select id="mObra" onchange="document.getElementById('mClienteWrap').classList.toggle('hidden', this.value !== '__otro')"></select>
+            <div id="mClienteWrap" class="hidden" style="margin-top:8px"><input type="text" id="mCliente" placeholder="Nombre del cliente"></div>
+          </div>
+          <div class="field-group"><div class="label">Operador</div><select id="mOperador"></select></div>
+          <div class="field-group"><div class="label">Horario del operador en esta máquina</div>
+            <div class="viaje-grid" style="margin-top:0"><input type="time" id="mHIni" onchange="mAutoHoras()"><input type="time" id="mHFin" onchange="mAutoHoras()"></div>
+            <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">De qué hora a qué hora. Si en la mañana estuvo con Luis, aquí va solo la tarde.</div></div>
+
+          <div id="mHoras" class="hidden">
+            <div class="field-group"><div class="label">Horas trabajadas</div><input type="number" id="mHorasVal" step="0.5" min="0" max="24" placeholder="Se calcula del horario" oninput="this.dataset.edit=1"></div>
+            <div class="field-group"><div class="label">Horómetro (opcional)</div>
+              <div class="viaje-grid" style="margin-top:0"><input type="number" id="mHoroIni" step="0.1" placeholder="Inicio"><input type="number" id="mHoroFin" step="0.1" placeholder="Fin"></div></div>
+            <div class="field-group"><div class="label">¿Qué hizo?</div>
+              <select id="mActividad"><option>Excavación</option><option>Carga de material</option><option>Demolición</option><option>Nivelación</option><option>Relleno / compactación</option><option>Limpieza de terreno</option><option>Otro</option></select></div>
+          </div>
+
+          <div id="mViajes" class="hidden">
+            <div class="label">Viajes por material</div>
+            <div id="mViajesList"></div>
+            <button class="link-btn" onclick="mAddViaje()">+ Agregar otro material</button>
+          </div>
+
+          <div class="field-group" style="margin-top:8px"><div class="label">Tarifa acordada con el cliente</div>
+            <div class="viaje-grid" style="margin-top:0"><select id="mTarifaTipo"></select><input type="number" id="mTarifa" step="0.01" min="0" placeholder="$ (opcional)"></div></div>
+        </div>
+
+        <div class="field-group"><div class="label">Diésel cargado (si hubo)</div>
+          <div class="viaje-grid" style="margin-top:0"><input type="number" id="mDieselL" step="0.1" min="0" placeholder="Litros"><input type="number" id="mDieselM" step="0.01" min="0" placeholder="$ Monto"></div>
+          <div class="toggle-row" style="margin-top:8px" onclick="mToggleDiesel()">
+            <div><span>Lo pagué en efectivo de mi caja</span><small id="mDieselCaja">Se registra solo como gasto en tu caja</small></div>
+            <div class="switch" id="mSwitchDiesel"></div>
+          </div>
+        </div>
+        <div class="field-group"><div class="label">Notas (opcional)</div><input type="text" id="mNotas" placeholder="Algo que Jorge deba saber"></div>
+
+        <div class="error-msg" id="mError"></div>
+        <button class="btn-primary" id="mBtn" onclick="mRegistrar()">✓ Guardar reporte</button>
+
+        <div class="saldo-section-title">Últimos reportes</div>
+        <div id="mHistorial"><div class="saldo-loading">Cargando...</div></div>
       </div>
     </div>
 
-  </div><!-- /mainApp -->
+  </div>
 </div>
 
 <script>
 const SUPABASE_URL = 'https://kzeculiumpoaeoanwscd.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_i0WBoZq-Zyz1K_-bPysD4w_vUGbNQgS';
-const ADMIN = 'Jorge Parada';
-const RESIDENTES = ['Luis Castillo', 'Itzel Romero', 'Jorge Parada Castelo', 'Cristhofer Leal'];
 
-// Código de responsable en la tabla solicitudes (para filtrar v_proyectos_gastos).
-// Luis Castillo no tiene código propio todavía (sin obras activas asignadas) -> ve lista vacía.
-const RESPONSABLE_CODE = {
-  'Itzel Romero': 'IR',
-  'Jorge Parada Castelo': 'JPC',
-  'Cristhofer Leal': 'CF',
-  'Luis Castillo': null
-};
-
-// Cuenta de Supabase Auth (correo) -> nombre que usa la app. Cada quien entra con SU
-// cuenta, así se elimina la confusión de cargar gasto a nombre de otra persona
-// (antes era un simple selector de nombre, sin verificación real).
-const EMAIL_TO_NAME = {
-  'jorgeparadars@gmail.com': 'Jorge Parada',
-  'itzel.ro.rz@hotmail.com': 'Itzel Romero',
-  'proyectos1@prsconstrucciones.com': 'Luis Castillo',
-  'proyectos2@prsconstrucciones.com': 'Jorge Parada Castelo',
-  'prs.mantenimientos@gmail.com': 'Cristhofer Leal'
-};
-
-let currentUser = null;
+let PERFIL = null;        // fila de usuarios_app
+let CAJAS = [];           // cajas visibles para el usuario (RLS)
+let cajaSel = null;       // caja elegida para el gasto
+let UNIDAD = null;        // 'PRS Construcciones' | 'Constructora EOMA'
+const COLORES = { 'PRS Construcciones': ['#E8632A', '#FDF0EA', '#B84E1E'], 'Constructora EOMA': ['#2C6E9B', '#E8F1F8', '#1D4E70'] };
 let currentTab = 'foto';
-let extractedData = {};
+let conFactura = false;
 let proyectosCache = [];
 
-// ── SESIÓN (Supabase Auth) ──
+// ── SESIÓN ──
 const SESSION_KEY = 'prs_gastos_session';
 let SESSION = null;
-
-function loadSession() {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) { return null; }
-}
-function saveSession(s) {
-  SESSION = s;
-  localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-}
-function clearSession() {
-  SESSION = null;
-  localStorage.removeItem(SESSION_KEY);
-}
+function loadSession() { try { const r = localStorage.getItem(SESSION_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+function saveSession(s) { SESSION = s; try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {} }
+function clearSession() { SESSION = null; try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
 
 async function authRequest(grantType, body) {
   const resp = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${grantType}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
-    body: JSON.stringify(body)
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY }, body: JSON.stringify(body)
   });
   const data = await resp.json();
   if (!resp.ok) throw new Error(data.error_description || data.msg || 'Error de autenticación');
   return data;
 }
-
-async function doLogin(email, password) {
-  const data = await authRequest('password', { email, password });
-  saveSession({
-    access_token: data.access_token,
-    refresh_token: data.refresh_token,
-    expires_at: Date.now() + (data.expires_in * 1000),
-    email: data.user?.email || email
-  });
+function guardar(data, emailFallback) {
+  saveSession({ access_token: data.access_token, refresh_token: data.refresh_token,
+    expires_at: Date.now() + data.expires_in * 1000, email: data.user?.email || emailFallback, user_id: data.user?.id });
 }
-
+async function doLogin(email, password) { guardar(await authRequest('password', { email, password }), email); }
 async function doRefresh() {
   const s = loadSession();
   if (!s || !s.refresh_token) return false;
-  try {
-    const data = await authRequest('refresh_token', { refresh_token: s.refresh_token });
-    saveSession({
-      access_token: data.access_token,
-      refresh_token: data.refresh_token,
-      expires_at: Date.now() + (data.expires_in * 1000),
-      email: data.user?.email || s.email
-    });
-    return true;
-  } catch (e) {
-    clearSession();
-    return false;
-  }
+  try { guardar(await authRequest('refresh_token', { refresh_token: s.refresh_token }), s.email); return true; }
+  catch (e) { clearSession(); return false; }
 }
-
-// Devuelve true si hay sesión válida (refrescando si está por expirar), false si no.
 async function ensureSession() {
   const s = loadSession();
   if (!s) return false;
   SESSION = s;
-  if (Date.now() > s.expires_at - 2 * 60 * 1000) {
-    return await doRefresh();
-  }
+  if (Date.now() > s.expires_at - 2 * 60 * 1000) return await doRefresh();
   return true;
 }
-
-function authHeaders(extra) {
-  return Object.assign({ 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SESSION.access_token}` }, extra || {});
+function authHeaders(extra) { return Object.assign({ 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SESSION.access_token}` }, extra || {}); }
+async function api(path, opts) {
+  if (!(await ensureSession())) { showLogin('Tu sesión expiró, entra de nuevo.'); throw new Error('sin sesión'); }
+  const o = opts || {};
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, Object.assign({}, o, { headers: authHeaders(o.headers) }));
+  if (!r.ok) throw new Error(await r.text());
+  return r.status === 204 || r.status === 201 && o.headers?.Prefer === 'return=minimal' ? null : r.json();
 }
 
 // ── LOGIN / LOGOUT ──
@@ -414,502 +443,508 @@ function showLogin(msg) {
   document.getElementById('loginScreen').classList.remove('hidden');
   document.getElementById('mainApp').classList.add('hidden');
   const err = document.getElementById('loginError');
-  if (msg) { err.textContent = msg; err.classList.add('visible'); }
-  else { err.classList.remove('visible'); }
+  if (msg) { err.textContent = msg; err.classList.add('visible'); } else err.classList.remove('visible');
 }
+function cerrarSesion() { clearSession(); PERFIL = null; showLogin(); }
 
-function cerrarSesion() {
-  clearSession();
-  currentUser = null;
-  showLogin();
-}
+async function iniciarApp() {
+  try {
+    const uid = SESSION.user_id;
+    const perfiles = await api(`usuarios_app?select=*&activo=eq.true${uid ? `&user_id=eq.${uid}` : `&email=eq.${encodeURIComponent(SESSION.email)}`}`);
+    PERFIL = perfiles[0];
+    if (!PERFIL) { cerrarSesion(); showLogin('Tu cuenta no está dada de alta en la app. Avísale a Jorge.'); return; }
+    CAJAS = await api('v_saldos_cajas?select=*&order=nombre.asc');
+  } catch (e) { if (e.message !== 'sin sesión') showLogin('No se pudo conectar. Revisa tu internet e intenta de nuevo.'); return; }
 
-function iniciarApp() {
-  currentUser = EMAIL_TO_NAME[SESSION.email] || SESSION.email;
   document.getElementById('loginScreen').classList.add('hidden');
   document.getElementById('mainApp').classList.remove('hidden');
-  document.getElementById('headerName').textContent = currentUser.split(' ')[0];
-  document.getElementById('residenteDisplay').textContent = currentUser;
+  document.getElementById('headerName').textContent = PERFIL.nombre.split(' ')[0];
+  document.getElementById('headerSub').textContent = PERFIL.es_admin ? 'Administrador' : `${CAJAS.length} caja${CAJAS.length === 1 ? '' : 's'}`;
 
-  const nav = document.getElementById('mainNav');
-  nav.className = 'main-nav two-cols';
-
-  showMainTab('gasto');
+  const unidades = misUnidades();
+  document.getElementById('unitBar').classList.toggle('hidden', unidades.length < 2);
+  elegirUnidad(unidades[0] || 'PRS Construcciones', true);
   cargarProyectos();
+  nuevoGasto();
 }
 
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = document.getElementById('loginEmail').value.trim();
-  const password = document.getElementById('loginPassword').value;
   const btn = document.getElementById('loginSubmit');
-  btn.disabled = true;
-  btn.textContent = 'Entrando...';
+  btn.disabled = true; btn.textContent = 'Entrando...';
   try {
-    await doLogin(email, password);
-    iniciarApp();
+    await doLogin(document.getElementById('loginEmail').value.trim(), document.getElementById('loginPassword').value);
+    await iniciarApp();
   } catch (err) {
     showLogin(err.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos.' : err.message);
   }
-  btn.disabled = false;
-  btn.textContent = 'Entrar';
+  btn.disabled = false; btn.textContent = 'Entrar';
 });
 
-// ── PROYECTOS (dinámico desde v_proyectos_gastos, filtrado por responsable) ──
+// Cajas en las que el usuario registra gastos (las suyas; admin: las suyas propias)
+function misCajasTodas() { return CAJAS.filter(c => c.responsable === PERFIL.iniciales); }
+// Cajas propias de la unidad seleccionada
+function misCajas() { return misCajasTodas().filter(c => !UNIDAD || c.unidad_negocio === UNIDAD); }
+function tieneMaquinaria() { return PERFIL.es_admin || (PERFIL.modulos || []).includes('maquinaria_eoma'); }
+function misUnidades() {
+  const u = [...new Set(misCajasTodas().map(c => c.unidad_negocio).filter(Boolean))];
+  if (tieneMaquinaria() && !u.includes('Constructora EOMA')) u.push('Constructora EOMA');
+  return ['PRS Construcciones', 'Constructora EOMA'].filter(x => u.includes(x));
+}
+function elegirUnidad(u, inicial) {
+  UNIDAD = u;
+  const [c1, c2, c3] = COLORES[u] || COLORES['PRS Construcciones'];
+  const st = document.documentElement.style;
+  st.setProperty('--orange', c1); st.setProperty('--orange-light', c2); st.setProperty('--orange-dark', c3);
+  document.querySelectorAll('.unit-btn').forEach(b => b.classList.toggle('active', b.dataset.u === u));
+  document.getElementById('headerSub').textContent = u;
+  const maq = u === 'Constructora EOMA' && tieneMaquinaria();
+  document.getElementById('navMaq').classList.toggle('hidden', !maq);
+  document.getElementById('mainNav').className = 'main-nav ' + (maq ? 'three-cols' : 'two-cols');
+  const mias = misCajas();
+  cajaSel = mias.length ? mias[0] : null;
+  renderCajaChips();
+  if (!inicial && proyectosCache.length) { document.getElementById('obraSearch').value = ''; renderProyectoOptions(proyectosFiltrados()); }
+  if (!inicial && mListo) mReset();
+  showMainTab('gasto');
+}
+
+function renderCajaChips() {
+  const mias = misCajas();
+  const cont = document.getElementById('cajaChips');
+  if (!mias.length) { cont.innerHTML = '<div style="font-size:13px;color:#c0392b">No tienes caja en esta empresa. Avísale a Jorge.</div>'; document.getElementById('cajaGroup').classList.remove('hidden'); return; }
+  cont.innerHTML = mias.map(c => `<button class="caja-chip ${cajaSel && c.caja_id === cajaSel.caja_id ? 'active' : ''}" onclick="elegirCaja('${c.caja_id}')">${c.nombre}</button>`).join('');
+  document.getElementById('cajaGroup').classList.toggle('hidden', mias.length === 1);
+  document.getElementById('obraOpcional').classList.toggle('hidden', !esEoma());
+}
+function elegirCaja(id) { cajaSel = CAJAS.find(c => c.caja_id === id); renderCajaChips(); renderProyectoOptions(proyectosFiltrados()); }
+function esEoma() { return UNIDAD === 'Constructora EOMA'; }
+
+// ── PROYECTOS ──
 async function cargarProyectos() {
-  if (!(await ensureSession())) { showLogin('Tu sesión expiró, entra de nuevo.'); return; }
   const selectEl = document.getElementById('obra');
   selectEl.innerHTML = '<option value="">Cargando...</option>';
-
-  let url = `${SUPABASE_URL}/rest/v1/v_proyectos_gastos?select=codigo,nombre,unidad_negocio,responsable&order=codigo.asc`;
-  let incluirFijos = true;
-  if (currentUser !== ADMIN) {
-    const code = RESPONSABLE_CODE[currentUser];
-    if (!code) {
-      url = null;
-    } else {
-      url += `&responsable=eq.${code}`;
-    }
-  }
-
-  let deSolicitudes = [];
-  try {
-    if (url) {
-      const r = await fetch(url, {
-        headers: authHeaders()
-      });
-      deSolicitudes = await r.json();
-    }
-  } catch (e) {
-    deSolicitudes = [];
-  }
-
-  let fijos = [];
-  try {
-    const rFijos = await fetch(`${SUPABASE_URL}/rest/v1/proyectos_fijos?select=codigo,nombre&activo=eq.true&usuarios=cs.{${encodeURIComponent(currentUser)}}`, {
-      headers: authHeaders()
-    });
-    fijos = await rFijos.json();
-  } catch (e) {
-    fijos = [];
-  }
-
-  proyectosCache = [...fijos, ...deSolicitudes];
-  document.getElementById('obraSearch').value = '';
-  renderProyectoOptions(proyectosCache);
+  let sol = [], fijos = [];
+  try { sol = await api('v_proyectos_gastos?select=codigo,nombre,unidad_negocio&order=codigo.asc'); } catch (e) {}
+  try { fijos = await api('proyectos_fijos?select=codigo,nombre&activo=eq.true&order=codigo.asc'); } catch (e) {}
+  proyectosCache = [...fijos.map(f => Object.assign({ fijo: true }, f)), ...sol];
+  renderProyectoOptions(proyectosFiltrados());
 }
-
+function proyectosFiltrados() {
+  const q = document.getElementById('obraSearch').value.trim().toLowerCase();
+  let lista = proyectosCache;
+  lista = lista.filter(p => p.fijo || !p.unidad_negocio || (esEoma() ? p.unidad_negocio === 'Constructora EOMA' : p.unidad_negocio !== 'Constructora EOMA'));
+  if (q) lista = lista.filter(p => p.codigo.toLowerCase().includes(q) || (p.nombre || '').toLowerCase().includes(q));
+  return lista;
+}
 function renderProyectoOptions(lista) {
-  const selectEl = document.getElementById('obra');
-  const emptyMsg = document.getElementById('obraEmptyMsg');
-  const valorPrevio = selectEl.value;
-  selectEl.innerHTML = '<option value="">Selecciona...</option>' +
-    lista.map(p => `<option value="${p.codigo}">${p.codigo} — ${p.nombre}</option>`).join('');
-  if (lista.some(p => p.codigo === valorPrevio)) selectEl.value = valorPrevio;
-  emptyMsg.classList.toggle('hidden', proyectosCache.length > 0);
+  const sel = document.getElementById('obra');
+  const prev = sel.value;
+  sel.innerHTML = `<option value="">${esEoma() ? 'Sin obra (gasto general EOMA)' : 'Selecciona...'}</option>` +
+    lista.map(p => `<option value="${p.codigo}">${p.codigo} — ${p.nombre || ''}</option>`).join('');
+  if (lista.some(p => p.codigo === prev)) sel.value = prev;
   updateProgress();
 }
+function filterProyectos() { renderProyectoOptions(proyectosFiltrados()); }
 
-function filterProyectos() {
-  const q = document.getElementById('obraSearch').value.trim().toLowerCase();
-  if (!q) { renderProyectoOptions(proyectosCache); return; }
-  const filtrado = proyectosCache.filter(p =>
-    p.codigo.toLowerCase().includes(q) || p.nombre.toLowerCase().includes(q)
-  );
-  renderProyectoOptions(filtrado);
-}
-
-// ── TABS PRINCIPALES ──
+// ── TABS ──
 function showMainTab(tab) {
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.nav-btn')[tab === 'gasto' ? 0 : 1].classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.getElementById('tabGasto').classList.toggle('hidden', tab !== 'gasto');
   document.getElementById('tabSaldos').classList.toggle('hidden', tab !== 'saldos');
+  document.getElementById('tabMaq').classList.toggle('hidden', tab !== 'maq');
   if (tab === 'saldos') cargarSaldos();
+  if (tab === 'maq') mInit();
 }
 
-// ── SALDOS ──
+// ── SALDOS / ARQUEO / ENTREGAS ──
 async function cargarSaldos() {
   const content = document.getElementById('saldosContent');
-  content.innerHTML = '<div class="saldo-loading">Cargando saldos...</div>';
-
-  if (!(await ensureSession())) { showLogin('Tu sesión expiró, entra de nuevo.'); return; }
-
-  const esAdmin = currentUser === ADMIN;
-  const residentes = esAdmin ? [ADMIN, ...RESIDENTES] : [currentUser];
-
+  content.innerHTML = '<div class="saldo-loading">Cargando...</div>';
   try {
-    // Traer todos los gastos
-    const rGastos = await fetch(`${SUPABASE_URL}/rest/v1/gastos?select=residente,monto`, {
-      headers: authHeaders()
-    });
-    const gastos = await rGastos.json();
-
-    // Traer todas las entregas
-    const rEntregas = await fetch(`${SUPABASE_URL}/rest/v1/entregas?select=residente,monto,nota,fecha&order=fecha.desc`, {
-      headers: authHeaders()
-    });
-    const entregas = await rEntregas.json();
-
+    CAJAS = await api('v_saldos_cajas?select=*&order=nombre.asc');
+    let movs = await api('movimientos_efectivo?select=fecha,tipo,origen,monto,concepto,proveedor,codigo,con_factura,caja_id&order=fecha.desc,created_at.desc&limit=60');
     let html = '';
-
-    // Tarjetas de saldo por residente
-    for (const res of residentes) {
-      const totalEntregado = entregas.filter(e => e.residente === res).reduce((s, e) => s + Number(e.monto), 0);
-      const totalGastado = gastos.filter(g => g.residente === res).reduce((s, g) => s + Number(g.monto), 0);
-      const saldo = totalEntregado - totalGastado;
-      const badgeClass = saldo > 0 ? 'positivo' : saldo < 0 ? 'negativo' : 'cero';
-      const saldoLabel = saldo >= 0 ? `+$${fmt(saldo)}` : `-$${fmt(Math.abs(saldo))}`;
-
+    const deUnidad = CAJAS.filter(c => c.unidad_negocio === UNIDAD);
+    const ordenadas = [...deUnidad.filter(c => c.responsable === PERFIL.iniciales), ...deUnidad.filter(c => c.responsable !== PERFIL.iniciales)];
+    for (const c of ordenadas) {
+      const s = Number(c.saldo);
+      const cls = s > 0 ? 'positivo' : s < 0 ? 'negativo' : 'cero';
+      const esMia = c.responsable === PERFIL.iniciales;
       html += `
         <div class="saldo-card">
           <div class="saldo-card-header">
-            <div class="saldo-name">${res.split(' ')[0]}</div>
-            <div class="saldo-badge ${badgeClass}">${saldoLabel}</div>
+            <div><div class="saldo-name">${c.nombre}</div><div style="font-size:11px;color:var(--text-secondary)">${c.unidad_negocio || ''}${c.ultimo_movimiento ? ' · último mov. ' + c.ultimo_movimiento : ''}</div></div>
+            <div class="saldo-badge ${cls}">${s < 0 ? '-' : ''}$${fmt(Math.abs(s))}</div>
           </div>
-          <div class="saldo-rows">
-            <div class="saldo-row">
-              <div class="saldo-row-label">Entregado</div>
-              <div class="saldo-row-val entregado">$${fmt(totalEntregado)}</div>
-            </div>
-            <div class="saldo-row">
-              <div class="saldo-row-label">Gastado</div>
-              <div class="saldo-row-val gastado">$${fmt(totalGastado)}</div>
-            </div>
-            <div class="saldo-row">
-              <div class="saldo-row-label">Disponible</div>
-              <div class="saldo-row-val">${saldoLabel}</div>
-            </div>
+          ${esMia || PERFIL.es_admin ? `
+          <div style="font-size:12px;color:var(--text-secondary)">¿Cuánto efectivo hay físicamente en esta caja?</div>
+          <div class="arqueo-box">
+            <input type="number" id="arq_${c.caja_id}" placeholder="Conteo $" step="0.01" min="0">
+            <button class="btn-primary" onclick="registrarArqueo('${c.caja_id}')">Contar</button>
           </div>
+          <div class="arqueo-result" id="arqres_${c.caja_id}"></div>` : ''}
         </div>`;
     }
 
-    // Solo admin puede registrar entregas
-    if (esAdmin) {
+    if (PERFIL.es_admin) {
+      const origenes = misCajas();
       html += `
-        <div class="saldo-section-title">Registrar entrega de efectivo</div>
+        <div class="saldo-section-title">Entregar efectivo a una caja</div>
         <div class="entrega-form">
-          <div class="field-group">
-            <div class="label">Residente</div>
-            <select id="entregaResidente">
-              <option value="">Selecciona...</option>
-              ${[...RESIDENTES].map(r => `<option value="${r}">${r}</option>`).join('')}
-            </select>
-          </div>
-          <div class="field-group">
-            <div class="label">Monto ($)</div>
-            <input type="number" id="entregaMonto" placeholder="0.00" step="0.01" min="0">
-          </div>
-          <div class="field-group" style="margin-bottom:0">
-            <div class="label">Nota (opcional)</div>
-            <input type="text" id="entregaNota" placeholder="Ej: anticipo semana, fondo obra">
-          </div>
+          <div class="field-group"><div class="label">Sale de</div>
+            <select id="entDe">${origenes.map(c => `<option value="${c.caja_id}">${c.nombre}</option>`).join('')}</select></div>
+          <div class="field-group"><div class="label">Entra a</div>
+            <select id="entA"><option value="">Selecciona...</option>${deUnidad.filter(c => c.responsable !== PERFIL.iniciales).map(c => `<option value="${c.caja_id}">${c.nombre}</option>`).join('')}</select></div>
+          <div class="field-group"><div class="label">Monto ($)</div><input type="number" id="entMonto" placeholder="0.00" step="0.01" min="0"></div>
+          <div class="field-group" style="margin-bottom:0"><div class="label">Nota (opcional)</div><input type="text" id="entNota" placeholder="Ej: fondo semana, compra material Clarvi"></div>
           <div class="error-msg" id="entregaError"></div>
-          <button class="btn-primary" id="btnEntrega" onclick="registrarEntrega()" style="margin-top:12px">
-            💵 Registrar entrega
-          </button>
+          <button class="btn-primary" id="btnEntrega" onclick="registrarEntrega()" style="margin-top:12px">💵 Registrar entrega</button>
         </div>`;
     }
 
-    // Historial reciente (últimos 10 movimientos del usuario actual)
-    const misEntregas = entregas.filter(e => esAdmin || e.residente === currentUser).slice(0, 5);
-    const misGastos = gastos.slice ? [] : []; // solo mostramos entregas recientes aquí
-
-    if (misEntregas.length) {
-      html += `<div class="saldo-section-title">Últimas entregas</div>`;
-      misEntregas.forEach(e => {
+    const idsUnidad = new Set(deUnidad.map(c => c.caja_id));
+    movs = movs.filter(m => idsUnidad.has(m.caja_id));
+    if (movs.length) {
+      const nombreCaja = id => (CAJAS.find(c => c.caja_id === id) || {}).nombre || '';
+      html += `<div class="saldo-section-title">Últimos movimientos</div>`;
+      movs.forEach(m => {
+        const ing = m.tipo === 'ingreso';
+        const desc = [m.proveedor, m.concepto].filter(Boolean).join(' — ') || m.origen;
         html += `
           <div class="historial-item">
             <div class="historial-left">
-              <div class="historial-dot entrega"></div>
+              <div class="historial-dot ${ing ? 'entrega' : 'gasto'}"></div>
               <div>
-                <div class="historial-desc">${esAdmin ? e.residente.split(' ')[0] + ' — ' : ''}${e.nota || 'Entrega de efectivo'}</div>
-                <div class="historial-meta">${e.fecha}</div>
+                <div class="historial-desc">${esc(desc)}${m.con_factura ? '<span class="badge-factura">factura</span>' : ''}</div>
+                <div class="historial-meta">${m.fecha} · ${nombreCaja(m.caja_id)}${m.codigo ? ' · ' + esc(m.codigo) : ''}</div>
               </div>
             </div>
-            <div class="historial-monto entrega">+$${fmt(e.monto)}</div>
+            <div class="historial-monto ${ing ? 'entrega' : 'gasto'}">${ing ? '+' : '-'}$${fmt(m.monto)}</div>
           </div>`;
       });
     }
-
-    content.innerHTML = html;
-
-  } catch(err) {
-    content.innerHTML = '<div class="saldo-loading">Error al cargar. Verifica tu conexión.</div>';
+    content.innerHTML = html || '<div class="saldo-loading">Sin cajas asignadas.</div>';
+  } catch (err) {
+    if (err.message !== 'sin sesión') content.innerHTML = '<div class="saldo-loading">Error al cargar. Verifica tu conexión.</div>';
     console.error(err);
   }
 }
 
-async function registrarEntrega() {
-  if (!(await ensureSession())) { showLogin('Tu sesión expiró, entra de nuevo.'); return; }
-  const residente = document.getElementById('entregaResidente').value;
-  const monto = parseFloat(document.getElementById('entregaMonto').value);
-  const nota = document.getElementById('entregaNota').value.trim();
-
-  if (!residente) { showEntregaError('Selecciona un residente.'); return; }
-  if (!monto || monto <= 0) { showEntregaError('Ingresa un monto válido.'); return; }
-
-  const btn = document.getElementById('btnEntrega');
-  btn.disabled = true;
-  btn.innerHTML = '<div class="spinner" style="border-color:#ffffff55;border-top-color:#fff;width:18px;height:18px"></div> Registrando...';
-
+async function registrarArqueo(cajaId) {
+  const input = document.getElementById('arq_' + cajaId);
+  const res = document.getElementById('arqres_' + cajaId);
+  const contado = parseFloat(input.value);
+  if (isNaN(contado) || contado < 0) { res.textContent = 'Escribe cuánto efectivo contaste.'; res.className = 'arqueo-result dif'; return; }
+  const caja = CAJAS.find(c => c.caja_id === cajaId);
+  const sistema = Number(caja.saldo);
   try {
-    const resp = await fetch(`${SUPABASE_URL}/rest/v1/entregas`, {
-      method: 'POST',
-      headers: authHeaders({
-        'Content-Type': 'application/json',
-        'Prefer': 'return=minimal'
-      }),
-      body: JSON.stringify({
-        residente,
-        monto,
-        nota: nota || null,
-        fecha: new Date().toISOString().split('T')[0],
-        created_at: new Date().toISOString()
-      })
-    });
-
-    if (resp.ok || resp.status === 201) {
-      document.getElementById('entregaResidente').value = '';
-      document.getElementById('entregaMonto').value = '';
-      document.getElementById('entregaNota').value = '';
-      cargarSaldos();
-    } else {
-      showEntregaError('Error al guardar. Intenta de nuevo.');
-    }
-  } catch(e) {
-    showEntregaError('Error de conexión.');
-  }
-
-  btn.disabled = false;
-  btn.innerHTML = '💵 Registrar entrega';
+    await api('arqueos_efectivo', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+      body: JSON.stringify({ caja_id: cajaId, monto_contado: contado, saldo_sistema: sistema, capturado_por: SESSION.user_id || undefined }) });
+    const dif = contado - sistema;
+    if (Math.abs(dif) < 1) { res.textContent = '✓ Cuadra con el sistema.'; res.className = 'arqueo-result ok'; }
+    else { res.textContent = dif < 0 ? `Faltan $${fmt(-dif)} por capturar (gastos no registrados).` : `Sobran $${fmt(dif)} (¿entrega no registrada?).`; res.className = 'arqueo-result dif'; }
+    input.value = '';
+  } catch (e) { res.textContent = 'No se pudo guardar el conteo.'; res.className = 'arqueo-result dif'; }
 }
 
-function showEntregaError(msg) {
-  const el = document.getElementById('entregaError');
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.add('visible');
-  setTimeout(() => el.classList.remove('visible'), 4000);
-}
-
-function fmt(n) {
-  return Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+async function registrarEntrega() {
+  const de = document.getElementById('entDe').value, a = document.getElementById('entA').value;
+  const monto = parseFloat(document.getElementById('entMonto').value);
+  const nota = document.getElementById('entNota').value.trim();
+  if (!de || !a) return showTmpError('entregaError', 'Elige de qué caja sale y a cuál entra.');
+  if (!monto || monto <= 0) return showTmpError('entregaError', 'Ingresa un monto válido.');
+  const btn = document.getElementById('btnEntrega'); btn.disabled = true;
+  const nomDe = CAJAS.find(c => c.caja_id === de).nombre, nomA = CAJAS.find(c => c.caja_id === a).nombre;
+  const hoy = hoyISO();
+  try {
+    await api('movimientos_efectivo', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+      body: JSON.stringify([
+        { caja_id: de, fecha: hoy, tipo: 'egreso', origen: 'entrega_a_caja_chica', monto, concepto: `Entrega a ${nomA}${nota ? ' — ' + nota : ''}` },
+        { caja_id: a, fecha: hoy, tipo: 'ingreso', origen: 'entrega_a_caja_chica', monto, concepto: `Entrega desde ${nomDe}${nota ? ' — ' + nota : ''}` }
+      ]) });
+    cargarSaldos();
+  } catch (e) { showTmpError('entregaError', 'Error al guardar.'); btn.disabled = false; }
 }
 
 // ── GASTO ──
 function switchTab(tab) {
   currentTab = tab;
-  document.querySelectorAll('.capture-tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.capture-tab')[['foto','voz','manual'].indexOf(tab)].classList.add('active');
+  document.querySelectorAll('.capture-tab').forEach((t, i) => t.classList.toggle('active', ['foto', 'voz', 'manual'][i] === tab));
   document.querySelectorAll('.capture-panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
-  extractedData = {};
 }
-
+function toggleFactura() { conFactura = !conFactura; document.getElementById('switchFactura').classList.toggle('on', conFactura); }
 function updateProgress() {
-  const o = document.getElementById('obra').value;
-  document.getElementById('statusFill').style.width = o ? '80%' : '40%';
+  const okObra = document.getElementById('obra').value || esEoma();
+  const okMonto = parseFloat(document.getElementById('fMonto').value) > 0;
+  document.getElementById('statusFill').style.width = (okObra && okMonto) ? '90%' : (okObra || okMonto) ? '50%' : '15%';
 }
-
-function updateCharCount(el) {
-  document.getElementById('charCount').textContent = el.value.length + ' caracteres';
-}
-
 function toBase64(file) {
   return new Promise((res, rej) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
+    const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
-      const maxSize = 1024;
-      let w = img.width, h = img.height;
-      if (w > maxSize || h > maxSize) {
-        if (w > h) { h = Math.round(h * maxSize / w); w = maxSize; }
-        else { w = Math.round(w * maxSize / h); h = maxSize; }
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      URL.revokeObjectURL(url);
-      res(canvas.toDataURL('image/jpeg', 0.85).split(',')[1]);
+      const max = 1024; let w = img.width, h = img.height;
+      if (w > max || h > max) { if (w > h) { h = Math.round(h * max / w); w = max; } else { w = Math.round(w * max / h); h = max; } }
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
+      res(cv.toDataURL('image/jpeg', 0.85).split(',')[1]);
     };
-    img.onerror = rej;
-    img.src = url;
+    img.onerror = rej; img.src = url;
   });
 }
-
-async function callClaudePhoto(base64) {
-  const resp = await fetch('/api/extract', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ image: base64, mediaType: 'image/jpeg' })
-  });
-  if (!resp.ok) throw new Error(await resp.text());
-  return await resp.json();
+async function llamarIA(endpoint, body) {
+  const r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
 }
-
-async function callClaudeTexto(texto) {
-  const resp = await fetch('/api/extract-text', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ texto })
-  });
-  if (!resp.ok) throw new Error(await resp.text());
-  return await resp.json();
+function llenarCampos(d) {
+  if (d.monto) document.getElementById('fMonto').value = d.monto;
+  if (d.proveedor) document.getElementById('fProveedor').value = d.proveedor;
+  if (d.concepto) document.getElementById('fConcepto').value = d.concepto;
+  if (d.categoria) document.getElementById('fCategoria').value = d.categoria;
+  // La IA no sabe la fecha de hoy: solo se acepta si es de los últimos 60 días
+  if (d.fecha && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha)) {
+    const dias = (Date.now() - new Date(d.fecha + 'T12:00:00').getTime()) / 86400000;
+    if (dias >= 0 && dias <= 60) document.getElementById('fFecha').value = d.fecha;
+  }
+  updateProgress();
 }
-
 async function handlePhoto(input) {
   if (!input.files[0]) return;
   const file = input.files[0];
-  const preview = document.getElementById('photoPreview');
-  preview.src = URL.createObjectURL(file);
-  preview.style.display = 'block';
-  document.getElementById('photoLabel').textContent = '✓ ' + file.name;
+  const prev = document.getElementById('photoPreview');
+  prev.src = URL.createObjectURL(file); prev.style.display = 'block';
+  document.getElementById('photoLabel').textContent = '✓ Foto cargada';
   document.getElementById('aiLoading').classList.add('visible');
-  document.getElementById('aiResult').classList.remove('visible');
-  try {
-    const base64 = await toBase64(file);
-    const result = await callClaudePhoto(base64);
-    extractedData = result;
-    renderAiRows('aiRows', result);
-    document.getElementById('aiResult').classList.add('visible');
-  } catch(e) {
-    showError('No se pudo leer el ticket. Intenta de nuevo o usa captura manual.');
-  }
+  try { llenarCampos(await llamarIA('/api/extract', { image: await toBase64(file), mediaType: 'image/jpeg' })); }
+  catch (e) { showError('No se pudo leer el ticket. Llena los campos a mano.'); }
   document.getElementById('aiLoading').classList.remove('visible');
 }
-
 async function procesarTexto() {
   const texto = document.getElementById('textoVoz').value.trim();
   if (!texto) return;
   document.getElementById('aiLoadingVoz').classList.add('visible');
-  document.getElementById('aiResultVoz').classList.remove('visible');
-  try {
-    const result = await callClaudeTexto(texto);
-    extractedData = result;
-    renderAiRows('aiRowsVoz', result);
-    document.getElementById('aiResultVoz').classList.add('visible');
-  } catch(e) {
-    showError('Error al interpretar. Intenta de nuevo.');
-  }
+  try { llenarCampos(await llamarIA('/api/extract-text', { texto })); }
+  catch (e) { showError('Error al interpretar. Llena los campos a mano.'); }
   document.getElementById('aiLoadingVoz').classList.remove('visible');
 }
-
-function renderAiRows(containerId, data) {
-  const labels = { monto: 'Monto', proveedor: 'Proveedor', concepto: 'Concepto', categoria: 'Categoría', fecha: 'Fecha', metodo_pago: 'Método de pago' };
-  document.getElementById(containerId).innerHTML = Object.entries(labels).map(([k, l]) => {
-    const v = data[k];
-    const display = k === 'monto' && v ? '$' + Number(v).toLocaleString('es-MX', {minimumFractionDigits: 2}) : (v || '—');
-    return `<div class="ai-row"><span class="ai-row-label">${l}</span><span class="ai-row-val">${display}</span></div>`;
-  }).join('');
-}
-
-function showError(msg) {
-  const el = document.getElementById('errorMsg');
-  el.textContent = msg;
-  el.classList.add('visible');
-  setTimeout(() => el.classList.remove('visible'), 4000);
+function showError(msg) { showTmpError('errorMsg', msg); }
+function showTmpError(id, msg) {
+  const el = document.getElementById(id); if (!el) return;
+  el.textContent = msg; el.classList.add('visible');
+  setTimeout(() => el.classList.remove('visible'), 5000);
 }
 
 async function registrarGasto() {
-  if (!(await ensureSession())) { showLogin('Tu sesión expiró, entra de nuevo.'); return; }
-  const obra = document.getElementById('obra').value;
-  if (!obra) { showError('Selecciona una obra.'); return; }
-
-  let gasto = {};
-  if (currentTab === 'manual') {
-    const monto = parseFloat(document.getElementById('montoManual').value);
-    if (!monto || monto <= 0) { showError('Ingresa un monto válido.'); return; }
-    gasto = {
-      monto,
-      proveedor: document.getElementById('proveedorManual').value || null,
-      concepto: document.getElementById('conceptoManual').value || null,
-      categoria: document.getElementById('categoriaManual').value || 'Otros',
-      fecha: new Date().toISOString().split('T')[0],
-      metodo_pago: 'Efectivo'
-    };
-  } else {
-    if (!extractedData.monto) { showError('Primero captura o interpreta el gasto.'); return; }
-    gasto = extractedData;
-  }
-
-  const btn = document.getElementById('btnRegistrar');
-  btn.disabled = true;
-  btn.innerHTML = '<div class="spinner" style="border-color:#ffffff55;border-top-color:#fff"></div> Registrando...';
-
-  const record = {
-    residente: currentUser, obra,
-    monto: gasto.monto,
-    proveedor: gasto.proveedor || null,
-    concepto: gasto.concepto || null,
-    categoria: gasto.categoria || 'Otros',
-    fecha: gasto.fecha || new Date().toISOString().split('T')[0],
-    metodo_pago: gasto.metodo_pago || 'Efectivo',
-    created_at: new Date().toISOString()
+  if (!cajaSel) return showError('No tienes caja asignada.');
+  const codigo = document.getElementById('obra').value;
+  if (!codigo && !esEoma()) return showError('Selecciona la obra o proyecto.');
+  const monto = parseFloat(document.getElementById('fMonto').value);
+  if (!monto || monto <= 0) return showError('Ingresa un monto válido.');
+  if (monto > Number(cajaSel.saldo) && !confirmarSaldo(monto)) return;
+  const rec = {
+    caja_id: cajaSel.caja_id,
+    fecha: document.getElementById('fFecha').value || hoyISO(),
+    tipo: 'egreso', origen: 'gasto_reportado', monto,
+    proveedor: document.getElementById('fProveedor').value.trim() || null,
+    concepto: document.getElementById('fConcepto').value.trim() || null,
+    categoria: document.getElementById('fCategoria').value,
+    codigo: codigo || null, referencia: codigo || null,
+    con_factura: conFactura,
+    capturado_por: SESSION.user_id || undefined
   };
-
+  const btn = document.getElementById('btnRegistrar');
+  btn.disabled = true; btn.innerHTML = '<div class="spinner" style="border-color:#ffffff55;border-top-color:#fff"></div> Registrando...';
   try {
-    const resp = await fetch(`${SUPABASE_URL}/rest/v1/gastos`, {
-      method: 'POST',
-      headers: authHeaders({
-        'Content-Type': 'application/json',
-        'Prefer': 'return=minimal'
-      }),
-      body: JSON.stringify(record)
-    });
-    if (resp.ok || resp.status === 201) {
-      mostrarExito(record);
-    } else {
-      showError('Error al guardar: ' + await resp.text());
-      btn.disabled = false;
-      btn.innerHTML = '✓ Registrar gasto';
-    }
-  } catch(e) {
-    showError('Error de conexión.');
-    btn.disabled = false;
-    btn.innerHTML = '✓ Registrar gasto';
+    await api('movimientos_efectivo', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(rec) });
+    cajaSel.saldo = Number(cajaSel.saldo) - monto;
+    mostrarExito(rec);
+  } catch (e) {
+    showError('Error al guardar. Intenta de nuevo.');
+    btn.disabled = false; btn.innerHTML = '✓ Registrar gasto';
   }
 }
-
-function mostrarExito(record) {
+let avisoSaldoMostrado = false;
+function confirmarSaldo(monto) {
+  if (avisoSaldoMostrado) return true;
+  avisoSaldoMostrado = true;
+  showError(`Tu caja tiene $${fmt(cajaSel.saldo)} y el gasto es de $${fmt(monto)}. Si es correcto, vuelve a tocar Registrar (y pide a Jorge que registre la entrega).`);
+  return false;
+}
+function mostrarExito(r) {
   document.getElementById('screenForm').classList.add('hidden');
   document.getElementById('screenSuccess').classList.remove('hidden');
   document.getElementById('statusFill').style.width = '100%';
-  document.getElementById('successDetail').textContent = `Registrado por ${record.residente} · ${record.obra}`;
+  document.getElementById('successDetail').textContent = `${cajaSel.nombre} · saldo restante $${fmt(cajaSel.saldo)}`;
   document.getElementById('successCard').innerHTML = [
-    ['Obra', record.obra], ['Categoría', record.categoria],
-    ['Proveedor', record.proveedor || '—'], ['Concepto', record.concepto || '—'],
-    ['Monto', '$' + Number(record.monto).toLocaleString('es-MX', {minimumFractionDigits: 2})],
-    ['Método', record.metodo_pago], ['Fecha', record.fecha]
-  ].map(([l, v]) => `<div class="success-card-row"><span class="success-card-label">${l}</span><span class="success-card-val">${v}</span></div>`).join('');
+    ['Obra', r.codigo || 'General EOMA'], ['Monto', '$' + fmt(r.monto)], ['Proveedor', r.proveedor || '—'],
+    ['Concepto', r.concepto || '—'], ['Categoría', r.categoria], ['Factura', r.con_factura ? 'Sí' : 'No'], ['Fecha', r.fecha]
+  ].map(([l, v]) => `<div class="success-card-row"><span class="success-card-label">${l}</span><span class="success-card-val">${esc(String(v))}</span></div>`).join('');
 }
-
 function nuevoGasto() {
   document.getElementById('screenForm').classList.remove('hidden');
   document.getElementById('screenSuccess').classList.add('hidden');
-  ['obra','textoVoz','montoManual','proveedorManual','conceptoManual','categoriaManual'].forEach(id => {
-    document.getElementById(id).value = '';
-  });
+  ['obraSearch', 'textoVoz', 'fMonto', 'fProveedor', 'fConcepto'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('obra').value = '';
+  document.getElementById('fCategoria').value = 'Otros';
+  document.getElementById('fFecha').value = hoyISO();
   document.getElementById('photoLabel').textContent = 'Toca para tomar foto o seleccionar imagen';
   document.getElementById('photoPreview').style.display = 'none';
-  document.getElementById('aiResult').classList.remove('visible');
-  document.getElementById('aiResultVoz').classList.remove('visible');
-  extractedData = {};
+  document.getElementById('fileInput').value = '';
+  conFactura = false; document.getElementById('switchFactura').classList.remove('on');
+  avisoSaldoMostrado = false;
   switchTab('foto');
-  document.getElementById('btnRegistrar').disabled = false;
-  document.getElementById('btnRegistrar').innerHTML = '✓ Registrar gasto';
+  const btn = document.getElementById('btnRegistrar'); btn.disabled = false; btn.innerHTML = '✓ Registrar gasto';
+  if (proyectosCache.length) renderProyectoOptions(proyectosFiltrados());
   updateProgress();
 }
 
-// ── INIT ──
-(async () => {
-  const ok = await ensureSession();
-  if (ok) {
-    iniciarApp();
-  } else {
-    showLogin();
+// ── MAQUINARIA EOMA ──
+let MAQS = [], PERSONAL = [], mMaq = null, mEstado = null, mDiesel = false, mListo = false;
+const MATERIALES = ['Arenón', 'Grava', 'Base', 'Relleno', 'Tierra', 'Arena', 'Retiro de escombro', 'Retiro de tierra', 'Otro'];
+const OPERADORES_PRIMERO = ['EOMA-RH-0001', 'PRS-RH-0013'];
+
+async function mInit() {
+  if (!mListo) {
+    try {
+      MAQS = await api('maquinaria_reportable?select=*&modulo=eq.maquinaria_eoma&order=orden.asc');
+      PERSONAL = await api('v_personal_app?select=codigo,nombre&order=nombre.asc');
+    } catch (e) { return showTmpError('mError', 'No se pudo cargar la lista de máquinas.'); }
+    PERSONAL.sort((a, b) => (OPERADORES_PRIMERO.includes(b.codigo) - OPERADORES_PRIMERO.includes(a.codigo)) || a.nombre.localeCompare(b.nombre));
+    mListo = true;
+    mReset();
   }
-})();
+  mHistorial();
+}
+function mReset() {
+  document.getElementById('mFecha').value = hoyISO();
+  mMaq = MAQS[0] || null; mEstado = null; mDiesel = false;
+  ['mCliente', 'mHorasVal', 'mHoroIni', 'mHoroFin', 'mTarifa', 'mDieselL', 'mDieselM', 'mNotas', 'mHIni', 'mHFin'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('mSwitchDiesel').classList.remove('on');
+  delete document.getElementById('mHorasVal').dataset.edit;
+  document.getElementById('mViajesList').innerHTML = '';
+  const obras = proyectosCache.filter(p => !p.fijo);
+  const eoma = obras.filter(p => p.unidad_negocio === 'Constructora EOMA'), otras = obras.filter(p => p.unidad_negocio !== 'Constructora EOMA');
+  document.getElementById('mObra').innerHTML = '<option value="">Selecciona...</option>' +
+    (eoma.length ? '<optgroup label="EOMA">' + eoma.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('') + '</optgroup>' : '') +
+    (otras.length ? '<optgroup label="Obras PRS">' + otras.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('') + '</optgroup>' : '') +
+    '<option value="__otro">Otro cliente (escribir nombre)</option>';
+  document.getElementById('mClienteWrap').classList.add('hidden');
+  document.getElementById('mOperador').innerHTML = '<option value="">Selecciona...</option>' + PERSONAL.map(p => `<option value="${p.codigo}">${esc(p.nombre)}</option>`).join('');
+  const cajaEoma = misCajasTodas().find(c => c.unidad_negocio === 'Constructora EOMA');
+  document.getElementById('mDieselCaja').textContent = cajaEoma ? `Se registra como gasto en ${cajaEoma.nombre}` : 'No tienes caja asignada';
+  mRenderMaq(); mSetEstado(null);
+  const b = document.getElementById('mBtn'); b.disabled = false; b.innerHTML = '✓ Guardar reporte';
+}
+function mRenderMaq() {
+  document.getElementById('mMaqChips').innerHTML = MAQS.map(m => `<button class="caja-chip ${mMaq && m.activo_codigo === mMaq.activo_codigo ? 'active' : ''}" onclick="mElegirMaq('${m.activo_codigo}')">${esc(m.nombre_corto)}</button>`).join('');
+  const viajes = mMaq && mMaq.tipo_reporte === 'viajes';
+  document.getElementById('mHoras').classList.toggle('hidden', viajes);
+  document.getElementById('mViajes').classList.toggle('hidden', !viajes);
+  const tipos = viajes ? [['viaje', 'Por viaje'], ['m3km', 'Por m³-km'], ['dia', 'Por día'], ['otro', 'Otro']] : [['hora', 'Por hora'], ['dia', 'Por día'], ['semana', 'Por semana'], ['otro', 'Otro']];
+  document.getElementById('mTarifaTipo').innerHTML = tipos.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  if (viajes && !document.getElementById('mViajesList').children.length) mAddViaje();
+}
+function mElegirMaq(cod) { mMaq = MAQS.find(m => m.activo_codigo === cod); document.getElementById('mViajesList').innerHTML = ''; mRenderMaq(); }
+function mSetEstado(e) {
+  mEstado = e;
+  document.querySelectorAll('#mEstadoChips .caja-chip').forEach(b => b.classList.toggle('active', b.dataset.e === e));
+  document.getElementById('mTrabajo').classList.toggle('hidden', e !== 'trabajo');
+}
+function mAutoHoras() {
+  const a = document.getElementById('mHIni').value, b = document.getElementById('mHFin').value, h = document.getElementById('mHorasVal');
+  if (a && b && !h.dataset.edit) { const [ah, am] = a.split(':').map(Number), [bh, bm] = b.split(':').map(Number); const d = (bh * 60 + bm - ah * 60 - am) / 60; if (d > 0) h.value = Math.round(d * 2) / 2; }
+}
+function mToggleDiesel() { mDiesel = !mDiesel; document.getElementById('mSwitchDiesel').classList.toggle('on', mDiesel); }
+function mAddViaje() {
+  const div = document.createElement('div');
+  div.className = 'viaje-row';
+  div.innerHTML = `
+    <div style="display:flex;gap:6px"><select class="vMat" style="flex:1">${MATERIALES.map(m => `<option>${m}</option>`).join('')}</select>
+      <button class="link-btn" onclick="this.closest('.viaje-row').remove()" style="color:#c0392b">Quitar</button></div>
+    <div class="viaje-grid">
+      <input type="number" class="vNum" min="1" step="1" placeholder="N° de viajes" oninput="const m=this.closest('.viaje-row').querySelector('.vM3'); if(!m.dataset.edit) m.value = this.value ? this.value*7 : ''">
+      <input type="number" class="vM3" min="0" step="0.5" placeholder="m³ (7 por viaje)" oninput="this.dataset.edit=1">
+      <input type="text" class="vOri" placeholder="De dónde (banco, obra)">
+      <input type="text" class="vDes" placeholder="A dónde">
+      <input type="number" class="vKm" min="0" step="0.1" placeholder="Km (si cobra m³-km)">
+    </div>`;
+  document.getElementById('mViajesList').appendChild(div);
+}
+async function mRegistrar() {
+  if (!mMaq) return showTmpError('mError', 'Elige la máquina.');
+  if (!mEstado) return showTmpError('mError', 'Indica si trabajó, no trabajó o estuvo en taller.');
+  const num = id => { const v = document.getElementById(id).value; return v === '' ? null : Number(v); };
+  const p = { fecha: document.getElementById('mFecha').value || hoyISO(), activo_codigo: mMaq.activo_codigo, estado: mEstado,
+    diesel_litros: num('mDieselL'), diesel_monto: num('mDieselM'), diesel_en_efectivo: mDiesel, notas: document.getElementById('mNotas').value.trim() };
+  if (mEstado === 'trabajo') {
+    const obra = document.getElementById('mObra').value;
+    if (!obra) return showTmpError('mError', 'Elige la obra o cliente.');
+    if (obra === '__otro') { p.cliente = document.getElementById('mCliente').value.trim(); if (!p.cliente) return showTmpError('mError', 'Escribe el nombre del cliente.'); }
+    else p.codigo_obra = obra;
+    p.operador_codigo = document.getElementById('mOperador').value;
+    if (!p.operador_codigo) return showTmpError('mError', 'Elige quién operó.');
+    p.hora_inicio = document.getElementById('mHIni').value; p.hora_fin = document.getElementById('mHFin').value;
+    if (!p.hora_inicio || !p.hora_fin || p.hora_fin <= p.hora_inicio) return showTmpError('mError', 'Indica de qué hora a qué hora trabajó el operador.');
+    p.tarifa_tipo = document.getElementById('mTarifaTipo').value; p.tarifa = num('mTarifa');
+    if (mMaq.tipo_reporte === 'horas') {
+      p.horas = num('mHorasVal'); p.horometro_inicio = num('mHoroIni'); p.horometro_fin = num('mHoroFin');
+      if (p.horas == null && p.horometro_inicio != null && p.horometro_fin != null) p.horas = Math.round((p.horometro_fin - p.horometro_inicio) * 10) / 10;
+      if (!(p.horas > 0)) return showTmpError('mError', 'Escribe las horas trabajadas.');
+      p.actividad = document.getElementById('mActividad').value;
+    } else {
+      p.viajes = [...document.querySelectorAll('#mViajesList .viaje-row')].map(r => ({
+        material: r.querySelector('.vMat').value, viajes: Number(r.querySelector('.vNum').value) || 0,
+        m3: r.querySelector('.vM3').value ? Number(r.querySelector('.vM3').value) : null,
+        origen: r.querySelector('.vOri').value.trim(), destino: r.querySelector('.vDes').value.trim(),
+        km: r.querySelector('.vKm').value ? Number(r.querySelector('.vKm').value) : null })).filter(v => v.viajes > 0);
+      if (!p.viajes.length) return showTmpError('mError', 'Agrega al menos un material con su número de viajes.');
+    }
+  }
+  if (mDiesel) {
+    if (!(p.diesel_monto > 0)) return showTmpError('mError', 'Escribe el monto del diésel.');
+    const caja = misCajasTodas().find(c => c.unidad_negocio === 'Constructora EOMA');
+    if (!caja) return showTmpError('mError', 'No tienes caja para registrar el diésel.');
+    p.caja_id = caja.caja_id;
+  }
+  const b = document.getElementById('mBtn'); b.disabled = true; b.textContent = 'Guardando...';
+  try {
+    await api('rpc/registrar_reporte_maquinaria', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p }) });
+    mReset(); mHistorial();
+    const ok = document.getElementById('mError'); ok.style.cssText = 'background:#e6f4ea;border-color:#b7dfc3;color:#2d6a4f';
+    showTmpError('mError', '✓ Reporte guardado.'); setTimeout(() => ok.style.cssText = '', 5000);
+  } catch (e) {
+    const t = e.message || '';
+    const m = t.match(/TRASLAPE: ([^"]+)/) || t.match(/YA_EXISTE: ([^"]+)/) || t.match(/HORARIO: ([^"]+)/);
+    let msg = m ? m[1] : 'Error al guardar. Intenta de nuevo.';
+    if (/TRASLAPE/.test(t)) { const cod = (t.match(/TRASLAPE: (\S+)/) || [])[1]; const per = PERSONAL.find(x => x.codigo === cod); if (per) msg = msg.replace(cod, per.nombre); msg += '. Un operador no puede estar en dos lugares a la misma hora; revisa el horario.'; }
+    showTmpError('mError', msg);
+    b.disabled = false; b.innerHTML = '✓ Guardar reporte';
+  }
+}
+async function mHistorial() {
+  const cont = document.getElementById('mHistorial');
+  try {
+    const reps = await api('bitacora_maquinaria?select=fecha,hora_inicio,hora_fin,activo_codigo,estado,codigo_obra,cliente,operador_codigo,horas,actividad,diesel_monto,bitacora_viajes(material,viajes,m3)&order=fecha.desc,created_at.desc&limit=10');
+    if (!reps.length) { cont.innerHTML = '<div class="saldo-loading">Aún no hay reportes.</div>'; return; }
+    const nomMaq = c => (MAQS.find(m => m.activo_codigo === c) || {}).nombre_corto || c;
+    const nomPer = c => ((PERSONAL.find(p => p.codigo === c) || {}).nombre || '').split(' ').slice(0, 2).join(' ');
+    cont.innerHTML = reps.map(r => {
+      let det = r.estado === 'trabajo' ? (r.horas ? `${r.horas} h · ${r.actividad || ''}` : (r.bitacora_viajes || []).map(v => `${v.viajes} viajes ${v.material} (${v.m3} m³)`).join(', ')) : (r.estado === 'taller' ? 'En taller' : 'No trabajó');
+      return `<div class="rep-item"><b>${r.fecha} · ${esc(nomMaq(r.activo_codigo))}</b> — ${esc(det)}
+        <div class="rep-meta">${esc(r.codigo_obra || r.cliente || '')}${r.operador_codigo ? ' · ' + esc(nomPer(r.operador_codigo)) : ''}${r.hora_inicio ? ' · ' + r.hora_inicio.slice(0, 5) + '–' + r.hora_fin.slice(0, 5) : ''}${r.diesel_monto ? ' · diésel $' + fmt(r.diesel_monto) : ''}</div></div>`;
+    }).join('');
+  } catch (e) { cont.innerHTML = '<div class="saldo-loading">No se pudo cargar.</div>'; }
+}
+
+// ── UTILIDADES ──
+function fmt(n) { return Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function hoyISO() { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+// ── INIT ──
+(async () => { if (await ensureSession()) await iniciarApp(); else showLogin(); })();
 </script>
 </body>
 </html>
