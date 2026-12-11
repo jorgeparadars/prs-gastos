@@ -358,7 +358,7 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
     <div id="tabRec" class="hidden">
       <div class="screen">
         <div class="field-group"><div class="label">Fecha</div><input type="date" id="rFecha"></div>
-        <div class="field-group"><div class="label">Obra</div><select id="rObra" onchange="rRenderActivos()"></select></div>
+        <div class="field-group"><div class="label">Obra o bodega</div><select id="rObra" onchange="rRenderActivos()"></select></div>
 
         <div class="field-group"><div class="label">Horario general del día</div>
           <div class="viaje-grid" style="margin-top:0"><input type="time" id="rHIni" value="08:00" onchange="rHorarioGeneral()"><input type="time" id="rHFin" value="17:00" onchange="rHorarioGeneral()"></div>
@@ -368,10 +368,11 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           <input type="text" id="rBuscarPer" placeholder="Buscar nombre..." oninput="rRenderPersonal()" style="margin-bottom:8px">
           <div id="rPersonal"></div></div>
 
-        <div class="field-group"><div class="label">Herramienta y maquinaria que llegó a esta obra</div>
+        <div class="field-group"><div class="label">Herramienta y maquinaria que llegó aquí</div>
           <input type="text" id="rBuscarAct" placeholder="Buscar (bailarina, revolvedora, cortadora...)" oninput="rRenderActivos()" style="margin-bottom:8px">
           <div id="rLlegan"></div></div>
-        <div class="field-group" id="rSalenGroup"><div class="label">Se retiró de esta obra (regresa a bodega)</div><div id="rSalen"></div></div>
+        <div class="field-group" id="rSalenGroup"><div class="label">Se retiró de aquí</div><div id="rSalen"></div>
+          <div class="label" style="margin-top:8px">Lo retirado se fue a</div><select id="rDestino"></select></div>
 
         <div class="field-group"><div class="label">Notas (opcional)</div><input type="text" id="rNotas" placeholder="Avance, pendientes, algo que Jorge deba saber"></div>
         <div class="error-msg" id="rError"></div>
@@ -1006,12 +1007,14 @@ async function guardarReparto() {
 }
 
 // ── RECURSOS PRS (personal + herramienta por obra) ──
-let rListo = false, ACTIVOS = [], rSel = {}, rLlegan = new Set(), rSalen = new Set();
+let rListo = false, ACTIVOS = [], UBICS = [], CUADRILLAS = [], rDesglose = {}, rSel = {}, rLlegan = new Set(), rSalen = new Set();
 async function rInit() {
   if (!rListo) {
     try {
-      if (!PERSONAL.length) PERSONAL = await api('v_personal_app?select=codigo,nombre,empresa&order=nombre.asc');
+      PERSONAL = await api('v_personal_app?select=codigo,nombre,empresa,cuadrilla&order=nombre.asc');
+      CUADRILLAS = await api('cuadrillas?select=codigo,nombre&activa=eq.true&order=nombre.asc');
       ACTIVOS = await api('v_activos_movibles?select=*&order=codigo.asc');
+      UBICS = await api('ubicaciones_fijas?select=codigo,nombre&order=orden.asc');
     } catch (e) { return showTmpError('rError', 'No se pudo cargar la lista de personal o herramienta.'); }
     rListo = true; rReset();
   }
@@ -1020,11 +1023,13 @@ async function rInit() {
 function rReset() {
   document.getElementById('rFecha').value = hoyISO();
   ['rBuscarPer', 'rBuscarAct', 'rNotas'].forEach(id => document.getElementById(id).value = '');
-  rSel = {}; rLlegan = new Set(); rSalen = new Set();
+  rSel = {}; rDesglose = {}; rLlegan = new Set(); rSalen = new Set();
   const obras = proyectosCache.filter(p => !p.fijo && p.unidad_negocio !== 'Constructora EOMA');
   const sel = document.getElementById('rObra'), prev = sel.value;
-  sel.innerHTML = '<option value="">Selecciona...</option>' + obras.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('');
-  if (obras.some(o => o.codigo === prev)) sel.value = prev;
+  sel.innerHTML = '<option value="">Selecciona...</option>' +
+    '<optgroup label="Obras">' + obras.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('') + '</optgroup>' +
+    '<optgroup label="Bodegas y taller">' + UBICS.map(u => `<option value="${u.codigo}">${esc(u.nombre)}</option>`).join('') + '</optgroup>';
+  if (obras.some(o => o.codigo === prev) || UBICS.some(u => u.codigo === prev)) sel.value = prev;
   rRenderPersonal(); rRenderActivos(); rUbicaciones();
   const b = document.getElementById('rBtn'); b.disabled = false; b.textContent = '✓ Guardar reporte del día';
 }
@@ -1039,21 +1044,55 @@ function rTogglePer(cod) {
   rRenderPersonal();
 }
 function rSetHora(cod, campo, val) { rSel[cod][campo] = val; rSel[cod].editado = true; }
+function rFilaPersona(p, conHorario) {
+  const s = rSel[p.codigo];
+  return `<div class="viaje-row" style="padding:8px 10px;${s ? 'border-color:var(--orange);background:var(--orange-light)' : ''}">
+    <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer">
+      <input type="checkbox" ${s ? 'checked' : ''} onchange="rTogglePer('${p.codigo}')" style="width:18px;height:18px">
+      <span>${esc(p.nombre)}</span><span style="margin-left:auto;font-size:11px;color:var(--text-secondary)">${esc(p.empresa || '')}</span></label>
+    ${s && conHorario ? `<div class="viaje-grid"><input type="time" value="${s.hora_inicio}" onchange="rSetHora('${p.codigo}','hora_inicio',this.value)"><input type="time" value="${s.hora_fin}" onchange="rSetHora('${p.codigo}','hora_fin',this.value)"></div>` : ''}
+  </div>`;
+}
+function rToggleCuadrilla(cod) {
+  const miembros = PERSONAL.filter(p => p.cuadrilla === cod);
+  const todos = miembros.every(p => rSel[p.codigo]);
+  const a = document.getElementById('rHIni').value, b = document.getElementById('rHFin').value;
+  miembros.forEach(p => { if (todos) delete rSel[p.codigo]; else if (!rSel[p.codigo]) rSel[p.codigo] = { rh_codigo: p.codigo, hora_inicio: a, hora_fin: b }; });
+  rRenderPersonal();
+}
+function rHoraCuadrilla(cod, campo, val) {
+  PERSONAL.filter(p => p.cuadrilla === cod && rSel[p.codigo]).forEach(p => { rSel[p.codigo][campo] = val; rSel[p.codigo].editado = true; });
+  rRenderPersonal();
+}
 function rRenderPersonal() {
   const q = document.getElementById('rBuscarPer').value.trim().toLowerCase();
-  const lista = PERSONAL.filter(p => rSel[p.codigo] || !q || p.nombre.toLowerCase().includes(q));
-  lista.sort((a, b) => (!!rSel[b.codigo] - !!rSel[a.codigo]) || ((a.empresa === 'PRS') ? -1 : 1) - ((b.empresa === 'PRS') ? -1 : 1) || a.nombre.localeCompare(b.nombre));
-  document.getElementById('rPersonal').innerHTML = lista.map(p => {
-    const s = rSel[p.codigo];
-    return `<div class="viaje-row" style="padding:8px 10px;${s ? 'border-color:var(--orange);background:var(--orange-light)' : ''}">
-      <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer">
-        <input type="checkbox" ${s ? 'checked' : ''} onchange="rTogglePer('${p.codigo}')" style="width:18px;height:18px">
-        <span>${esc(p.nombre)}</span><span style="margin-left:auto;font-size:11px;color:var(--text-secondary)">${esc(p.empresa || '')}</span></label>
-      ${s ? `<div class="viaje-grid"><input type="time" value="${s.hora_inicio}" onchange="rSetHora('${p.codigo}','hora_inicio',this.value)"><input type="time" value="${s.hora_fin}" onchange="rSetHora('${p.codigo}','hora_fin',this.value)"></div>` : ''}
+  const coincide = p => !q || p.nombre.toLowerCase().includes(q);
+  let html = '';
+  CUADRILLAS.forEach(c => {
+    const miembros = PERSONAL.filter(p => p.cuadrilla === c.codigo);
+    if (!miembros.length) return;
+    if (q && !c.nombre.toLowerCase().includes(q) && !miembros.some(coincide) && !miembros.some(p => rSel[p.codigo])) return;
+    const sel = miembros.filter(p => rSel[p.codigo]);
+    const todos = sel.length === miembros.length, alguno = sel.length > 0;
+    const abierto = rDesglose[c.codigo] || (q && miembros.some(coincide) && !c.nombre.toLowerCase().includes(q));
+    const h0 = sel[0];
+    const mismoHorario = h0 && sel.every(x => rSel[x.codigo].hora_inicio === rSel[h0.codigo].hora_inicio && rSel[x.codigo].hora_fin === rSel[h0.codigo].hora_fin);
+    html += `<div class="viaje-row" style="padding:10px;${alguno ? 'border-color:var(--orange);background:var(--orange-light)' : ''}">
+      <label style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;cursor:pointer">
+        <input type="checkbox" ${todos ? 'checked' : ''} onchange="rToggleCuadrilla('${c.codigo}')" style="width:18px;height:18px">
+        <span>👷 ${esc(c.nombre)}</span>
+        <span style="margin-left:auto;font-size:12px;font-weight:400;color:var(--text-secondary)">${alguno && !todos ? sel.length + ' de ' : ''}${miembros.length} personas</span></label>
+      ${alguno && mismoHorario && !abierto ? `<div class="viaje-grid"><input type="time" value="${rSel[h0.codigo].hora_inicio}" onchange="rHoraCuadrilla('${c.codigo}','hora_inicio',this.value)"><input type="time" value="${rSel[h0.codigo].hora_fin}" onchange="rHoraCuadrilla('${c.codigo}','hora_fin',this.value)"></div>` : ''}
+      <button class="link-btn" onclick="rDesglose['${c.codigo}'] = !rDesglose['${c.codigo}']; rRenderPersonal()">${abierto ? '▴ Ocultar personas' : '▾ Desglosar (si se dividieron o alguien faltó)'}</button>
+      ${abierto ? `<div style="margin-top:4px">${miembros.map(p => rFilaPersona(p, true)).join('')}</div>` : ''}
     </div>`;
-  }).join('') || '<div class="saldo-loading">Sin resultados.</div>';
+  });
+  const sueltos = PERSONAL.filter(p => !p.cuadrilla && (rSel[p.codigo] || coincide(p)));
+  sueltos.sort((a, b) => (!!rSel[b.codigo] - !!rSel[a.codigo]) || ((a.empresa === 'PRS') ? -1 : 1) - ((b.empresa === 'PRS') ? -1 : 1) || a.nombre.localeCompare(b.nombre));
+  html += sueltos.map(p => rFilaPersona(p, true)).join('');
+  document.getElementById('rPersonal').innerHTML = html || '<div class="saldo-loading">Sin resultados.</div>';
 }
-function rNomUbic(u) { return u === 'BODEGA' ? 'Bodega' : u; }
+function rNomUbic(u) { const b = UBICS.find(x => x.codigo === u); return b ? b.nombre : u === 'SIN-UBICAR' ? 'Sin ubicación registrada' : u; }
 function rRenderActivos() {
   const obra = document.getElementById('rObra').value;
   const q = document.getElementById('rBuscarAct').value.trim().toLowerCase();
@@ -1065,6 +1104,10 @@ function rRenderActivos() {
     || `<div style="font-size:12px;color:var(--text-secondary)">${q ? 'Sin resultados.' : 'Escribe arriba para buscar.'}</div>`;
   const aqui = obra ? ACTIVOS.filter(a => a.ubicacion === obra) : [];
   document.getElementById('rSalenGroup').classList.toggle('hidden', !aqui.length);
+  const dsel = document.getElementById('rDestino'), dprev = dsel.value;
+  const dests = UBICS.filter(u => u.codigo !== obra);
+  dsel.innerHTML = dests.map(u => `<option value="${u.codigo}">${esc(u.nombre)}</option>`).join('');
+  if (dests.some(u => u.codigo === dprev)) dsel.value = dprev;
   document.getElementById('rSalen').innerHTML = aqui.map(a => `
     <label class="viaje-row" style="display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:13px;cursor:pointer">
       <input type="checkbox" ${rSalen.has(a.codigo) ? 'checked' : ''} onchange="rSalen.has('${a.codigo}') ? rSalen.delete('${a.codigo}') : rSalen.add('${a.codigo}')" style="width:18px;height:18px">
@@ -1073,7 +1116,8 @@ function rRenderActivos() {
 function rUbicaciones() {
   const porUbic = {};
   ACTIVOS.forEach(a => (porUbic[a.ubicacion] = porUbic[a.ubicacion] || []).push(a));
-  const orden = Object.keys(porUbic).sort((a, b) => (a === 'BODEGA') - (b === 'BODEGA') || a.localeCompare(b));
+  const rango = u => UBICS.some(x => x.codigo === u) ? 0 : u === 'SIN-UBICAR' ? 2 : 1;
+  const orden = Object.keys(porUbic).sort((a, b) => rango(a) - rango(b) || a.localeCompare(b));
   document.getElementById('rUbicaciones').innerHTML = orden.map(u => `<div class="rep-item"><b>${esc(rNomUbic(u))}</b> (${porUbic[u].length})
     <div class="rep-meta">${porUbic[u].map(a => esc(a.descripcion.split(',')[0])).join(' · ')}</div></div>`).join('');
 }
@@ -1083,7 +1127,7 @@ async function rRegistrar() {
   const personal = Object.values(rSel).map(({ rh_codigo, hora_inicio, hora_fin }) => ({ rh_codigo, hora_inicio, hora_fin }));
   if (personal.some(x => !x.hora_inicio || !x.hora_fin || x.hora_fin <= x.hora_inicio)) return showTmpError('rError', 'Revisa los horarios: la hora de salida debe ser después de la de entrada.');
   if (!personal.length && !rLlegan.size && !rSalen.size) return showTmpError('rError', 'Marca al menos una persona o una herramienta.');
-  const p = { fecha: document.getElementById('rFecha').value || hoyISO(), codigo_obra: obra, personal, llegan: [...rLlegan], salen: [...rSalen], notas: document.getElementById('rNotas').value.trim() };
+  const p = { fecha: document.getElementById('rFecha').value || hoyISO(), codigo_obra: obra, personal, llegan: [...rLlegan], salen: [...rSalen], destino_salida: document.getElementById('rDestino').value, notas: document.getElementById('rNotas').value.trim() };
   const b = document.getElementById('rBtn'); b.disabled = true; b.textContent = 'Guardando...';
   try {
     await api('rpc/registrar_reporte_recursos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p }) });
@@ -1109,9 +1153,9 @@ async function rHistorial() {
     const nomAct = c => ((ACTIVOS.find(a => a.codigo === c) || {}).descripcion || c).split(',')[0];
     cont.innerHTML = reps.map(r => {
       const per = r.reporte_recursos_personal || [], mov = r.movimientos_activos || [];
-      return `<div class="rep-item"><b>${r.fecha} · ${esc(r.codigo_obra)}</b> — ${per.length} persona${per.length === 1 ? '' : 's'}
+      return `<div class="rep-item"><b>${r.fecha} · ${esc(rNomUbic(r.codigo_obra))}</b> — ${per.length} persona${per.length === 1 ? '' : 's'}
         <div class="rep-meta">${per.map(x => esc(nomPer(x.rh_codigo)) + ' ' + x.hora_inicio.slice(0, 5) + '–' + x.hora_fin.slice(0, 5)).join(' · ')}</div>
-        ${mov.length ? `<div class="rep-meta">${mov.map(x => (x.destino === 'BODEGA' ? '↩ ' : '→ ') + esc(nomAct(x.activo_codigo))).join(' · ')}</div>` : ''}
+        ${mov.length ? `<div class="rep-meta">${mov.map(x => (UBICS.some(u => u.codigo === x.destino) && x.destino !== r.codigo_obra ? '↩ ' + esc(nomAct(x.activo_codigo)) + ' a ' + esc(rNomUbic(x.destino)) : '→ ' + esc(nomAct(x.activo_codigo)))).join(' · ')}</div>` : ''}
         ${r.notas ? `<div class="rep-meta">${esc(r.notas)}</div>` : ''}</div>`;
     }).join('');
   } catch (e) { cont.innerHTML = '<div class="saldo-loading">No se pudo cargar.</div>'; }
@@ -1126,7 +1170,7 @@ async function mInit() {
   if (!mListo) {
     try {
       MAQS = await api('maquinaria_reportable?select=*&modulo=eq.maquinaria_eoma&order=orden.asc');
-      PERSONAL = await api('v_personal_app?select=codigo,nombre,empresa&order=nombre.asc');
+      PERSONAL = await api('v_personal_app?select=codigo,nombre,empresa,cuadrilla&order=nombre.asc');
     } catch (e) { return showTmpError('mError', 'No se pudo cargar la lista de máquinas.'); }
     PERSONAL.sort((a, b) => (OPERADORES_PRIMERO.includes(b.codigo) - OPERADORES_PRIMERO.includes(a.codigo)) || a.nombre.localeCompare(b.nombre));
     mListo = true;
