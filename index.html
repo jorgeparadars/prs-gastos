@@ -223,6 +223,7 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
     <div class="main-nav two-cols" id="mainNav">
       <button class="nav-btn active" data-tab="gasto" onclick="showMainTab('gasto')">📝 Gasto</button>
       <button class="nav-btn hidden" data-tab="maq" id="navMaq" onclick="showMainTab('maq')">🚜 Maquinaria</button>
+      <button class="nav-btn hidden" data-tab="rec" id="navRec" onclick="showMainTab('rec')">👷 Recursos</button>
       <button class="nav-btn" data-tab="saldos" onclick="showMainTab('saldos')">💰 Caja</button>
     </div>
     <div class="status-bar"><div class="status-fill" id="statusFill"></div></div>
@@ -351,6 +352,36 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
     <!-- ── TAB SALDOS ── -->
     <div id="tabSaldos" class="hidden">
       <div class="screen"><div id="saldosContent"><div class="saldo-loading">Cargando...</div></div></div>
+    </div>
+
+    <!-- ── TAB RECURSOS PRS ── -->
+    <div id="tabRec" class="hidden">
+      <div class="screen">
+        <div class="field-group"><div class="label">Fecha</div><input type="date" id="rFecha"></div>
+        <div class="field-group"><div class="label">Obra</div><select id="rObra" onchange="rRenderActivos()"></select></div>
+
+        <div class="field-group"><div class="label">Horario general del día</div>
+          <div class="viaje-grid" style="margin-top:0"><input type="time" id="rHIni" value="08:00" onchange="rHorarioGeneral()"><input type="time" id="rHFin" value="17:00" onchange="rHorarioGeneral()"></div>
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">Se aplica a todos los que marques. Si alguien trabajó solo una parte del día, cámbiale su horario abajo.</div></div>
+
+        <div class="field-group"><div class="label">¿Quién trabajó en esta obra?</div>
+          <input type="text" id="rBuscarPer" placeholder="Buscar nombre..." oninput="rRenderPersonal()" style="margin-bottom:8px">
+          <div id="rPersonal"></div></div>
+
+        <div class="field-group"><div class="label">Herramienta y maquinaria que llegó a esta obra</div>
+          <input type="text" id="rBuscarAct" placeholder="Buscar (bailarina, revolvedora, cortadora...)" oninput="rRenderActivos()" style="margin-bottom:8px">
+          <div id="rLlegan"></div></div>
+        <div class="field-group" id="rSalenGroup"><div class="label">Se retiró de esta obra (regresa a bodega)</div><div id="rSalen"></div></div>
+
+        <div class="field-group"><div class="label">Notas (opcional)</div><input type="text" id="rNotas" placeholder="Avance, pendientes, algo que Jorge deba saber"></div>
+        <div class="error-msg" id="rError"></div>
+        <button class="btn-primary" id="rBtn" onclick="rRegistrar()">✓ Guardar reporte del día</button>
+
+        <div class="saldo-section-title">Últimos reportes</div>
+        <div id="rHistorial"><div class="saldo-loading">Cargando...</div></div>
+        <div class="saldo-section-title">¿Dónde está cada herramienta?</div>
+        <div id="rUbicaciones"></div>
+      </div>
     </div>
 
     <!-- ── TAB MAQUINARIA EOMA ── -->
@@ -494,7 +525,11 @@ async function iniciarApp() {
     PERFIL = perfiles[0];
     if (!PERFIL) { cerrarSesion(); showLogin('Tu cuenta no está dada de alta en la app. Avísale a Jorge.'); return; }
     CAJAS = await api('v_saldos_cajas?select=*&order=nombre.asc');
-    try { TARJETAS = await api(`tarjetas_pago?select=id,nombre,unidad_negocio&activa=eq.true&responsable=eq.${PERFIL.iniciales}&order=nombre.asc`); } catch (e) { TARJETAS = []; }
+    try {
+      // Admin ve todas las tarjetas (a veces usa las de otros); los demás, solo la suya
+      TARJETAS = await api(`tarjetas_pago?select=id,nombre,unidad_negocio,responsable&activa=eq.true${PERFIL.es_admin ? '' : `&responsable=eq.${PERFIL.iniciales}`}&order=nombre.asc`);
+      TARJETAS.sort((a, b) => (b.responsable === PERFIL.iniciales) - (a.responsable === PERFIL.iniciales));
+    } catch (e) { TARJETAS = []; }
   } catch (e) { if (e.message !== 'sin sesión') showLogin('No se pudo conectar. Revisa tu internet e intenta de nuevo.'); return; }
 
   document.getElementById('loginScreen').classList.add('hidden');
@@ -526,7 +561,13 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
 // Cajas en las que el usuario registra gastos (las suyas; admin: las suyas propias)
 function misCajasTodas() { return CAJAS.filter(c => c.responsable === PERFIL.iniciales); }
 // Cajas propias de la unidad seleccionada
-function misCajas() { return misCajasTodas().filter(c => !UNIDAD || c.unidad_negocio === UNIDAD); }
+function misCajas() {
+  // Admin puede registrar en cualquier caja de la empresa (las suyas primero)
+  const base = PERFIL.es_admin ? [...misCajasTodas(), ...CAJAS.filter(c => c.responsable !== PERFIL.iniciales)] : misCajasTodas();
+  return base.filter(c => !UNIDAD || c.unidad_negocio === UNIDAD);
+}
+const NOMBRES_CORTOS = { JPR: 'Jorge', JPC: 'papá', LCC: 'Luis', CF: 'Christopher', IR: 'Itzel' };
+function tieneRecursos() { return PERFIL.es_admin || (PERFIL.modulos || []).includes('recursos'); }
 function tieneMaquinaria() { return PERFIL.es_admin || (PERFIL.modulos || []).includes('maquinaria_eoma'); }
 function misUnidades() {
   const u = [...new Set(misCajasTodas().map(c => c.unidad_negocio).filter(Boolean))];
@@ -543,14 +584,17 @@ function elegirUnidad(u, inicial) {
   document.getElementById('headerSub').textContent = u;
   document.getElementById('headerTitle').textContent = u === 'Constructora EOMA' ? 'EOMA' : 'PRS';
   const maq = u === 'Constructora EOMA' && tieneMaquinaria();
+  const rec = u === 'PRS Construcciones' && tieneRecursos();
   document.getElementById('navMaq').classList.toggle('hidden', !maq);
-  document.getElementById('mainNav').className = 'main-nav ' + (maq ? 'three-cols' : 'two-cols');
+  document.getElementById('navRec').classList.toggle('hidden', !rec);
+  document.getElementById('mainNav').className = 'main-nav ' + (maq || rec ? 'three-cols' : 'two-cols');
   const mias = misCajas();
   cajaSel = mias.length ? mias[0] : null;
   renderCajaChips();
   if (document.getElementById('metodoChips')) elegirMetodo(metodoPago);
   if (!inicial && proyectosCache.length) { document.getElementById('obraSearch').value = ''; renderProyectoOptions(proyectosFiltrados()); }
   if (!inicial && mListo) mReset();
+  if (!inicial && rListo) rReset();
   showMainTab('gasto');
 }
 
@@ -598,6 +642,8 @@ function showMainTab(tab) {
   document.getElementById('tabGasto').classList.toggle('hidden', tab !== 'gasto');
   document.getElementById('tabSaldos').classList.toggle('hidden', tab !== 'saldos');
   document.getElementById('tabMaq').classList.toggle('hidden', tab !== 'maq');
+  document.getElementById('tabRec').classList.toggle('hidden', tab !== 'rec');
+  if (tab === 'rec') rInit();
   if (tab === 'saldos') cargarSaldos();
   if (tab === 'maq') mInit();
 }
@@ -747,7 +793,7 @@ function elegirMetodo(m) {
   metodoPago = m;
   const cont = document.getElementById('metodoChips');
   cont.innerHTML = `<button class="caja-chip ${m === 'efectivo' ? 'active' : ''}" onclick="elegirMetodo('efectivo')">💵 Efectivo</button>` +
-    TARJETAS.map(t => `<button class="caja-chip ${m === t.id ? 'active' : ''}" onclick="elegirMetodo('${t.id}')">💳 ${esc(t.nombre)}</button>`).join('') +
+    TARJETAS.map(t => `<button class="caja-chip ${m === t.id ? 'active' : ''}" onclick="elegirMetodo('${t.id}')">💳 ${esc(t.nombre)}${t.responsable && t.responsable !== PERFIL.iniciales ? ' (' + (NOMBRES_CORTOS[t.responsable] || t.responsable) + ')' : ''}</button>`).join('') +
     (UNIDAD === 'PRS Construcciones' ? `<button class="caja-chip ${m === 'bidones' ? 'active' : ''}" onclick="elegirMetodo('bidones')">⛽ Bidones con QR</button>` : '');
   if (m === 'bidones' && UNIDAD !== 'PRS Construcciones') return elegirMetodo('efectivo');
   const bid = m === 'bidones';
@@ -959,6 +1005,118 @@ async function guardarReparto() {
   } catch (e) { document.getElementById('repartoEoma').textContent = 'No se pudo guardar, intenta de nuevo.'; }
 }
 
+// ── RECURSOS PRS (personal + herramienta por obra) ──
+let rListo = false, ACTIVOS = [], rSel = {}, rLlegan = new Set(), rSalen = new Set();
+async function rInit() {
+  if (!rListo) {
+    try {
+      if (!PERSONAL.length) PERSONAL = await api('v_personal_app?select=codigo,nombre,empresa&order=nombre.asc');
+      ACTIVOS = await api('v_activos_movibles?select=*&order=codigo.asc');
+    } catch (e) { return showTmpError('rError', 'No se pudo cargar la lista de personal o herramienta.'); }
+    rListo = true; rReset();
+  }
+  rHistorial();
+}
+function rReset() {
+  document.getElementById('rFecha').value = hoyISO();
+  ['rBuscarPer', 'rBuscarAct', 'rNotas'].forEach(id => document.getElementById(id).value = '');
+  rSel = {}; rLlegan = new Set(); rSalen = new Set();
+  const obras = proyectosCache.filter(p => !p.fijo && p.unidad_negocio !== 'Constructora EOMA');
+  const sel = document.getElementById('rObra'), prev = sel.value;
+  sel.innerHTML = '<option value="">Selecciona...</option>' + obras.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('');
+  if (obras.some(o => o.codigo === prev)) sel.value = prev;
+  rRenderPersonal(); rRenderActivos(); rUbicaciones();
+  const b = document.getElementById('rBtn'); b.disabled = false; b.textContent = '✓ Guardar reporte del día';
+}
+function rHorarioGeneral() {
+  const a = document.getElementById('rHIni').value, b = document.getElementById('rHFin').value;
+  Object.values(rSel).forEach(x => { if (!x.editado) { x.hora_inicio = a; x.hora_fin = b; } });
+  rRenderPersonal();
+}
+function rTogglePer(cod) {
+  if (rSel[cod]) delete rSel[cod];
+  else rSel[cod] = { rh_codigo: cod, hora_inicio: document.getElementById('rHIni').value, hora_fin: document.getElementById('rHFin').value };
+  rRenderPersonal();
+}
+function rSetHora(cod, campo, val) { rSel[cod][campo] = val; rSel[cod].editado = true; }
+function rRenderPersonal() {
+  const q = document.getElementById('rBuscarPer').value.trim().toLowerCase();
+  const lista = PERSONAL.filter(p => rSel[p.codigo] || !q || p.nombre.toLowerCase().includes(q));
+  lista.sort((a, b) => (!!rSel[b.codigo] - !!rSel[a.codigo]) || ((a.empresa === 'PRS') ? -1 : 1) - ((b.empresa === 'PRS') ? -1 : 1) || a.nombre.localeCompare(b.nombre));
+  document.getElementById('rPersonal').innerHTML = lista.map(p => {
+    const s = rSel[p.codigo];
+    return `<div class="viaje-row" style="padding:8px 10px;${s ? 'border-color:var(--orange);background:var(--orange-light)' : ''}">
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer">
+        <input type="checkbox" ${s ? 'checked' : ''} onchange="rTogglePer('${p.codigo}')" style="width:18px;height:18px">
+        <span>${esc(p.nombre)}</span><span style="margin-left:auto;font-size:11px;color:var(--text-secondary)">${esc(p.empresa || '')}</span></label>
+      ${s ? `<div class="viaje-grid"><input type="time" value="${s.hora_inicio}" onchange="rSetHora('${p.codigo}','hora_inicio',this.value)"><input type="time" value="${s.hora_fin}" onchange="rSetHora('${p.codigo}','hora_fin',this.value)"></div>` : ''}
+    </div>`;
+  }).join('') || '<div class="saldo-loading">Sin resultados.</div>';
+}
+function rNomUbic(u) { return u === 'BODEGA' ? 'Bodega' : u; }
+function rRenderActivos() {
+  const obra = document.getElementById('rObra').value;
+  const q = document.getElementById('rBuscarAct').value.trim().toLowerCase();
+  const fuera = ACTIVOS.filter(a => a.ubicacion !== obra && (rLlegan.has(a.codigo) || !q || a.descripcion.toLowerCase().includes(q) || a.codigo.toLowerCase().includes(q)));
+  document.getElementById('rLlegan').innerHTML = (q || rLlegan.size ? fuera : fuera.filter(a => rLlegan.has(a.codigo))).map(a => `
+    <label class="viaje-row" style="display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:13px;cursor:pointer;${rLlegan.has(a.codigo) ? 'border-color:var(--orange);background:var(--orange-light)' : ''}">
+      <input type="checkbox" ${rLlegan.has(a.codigo) ? 'checked' : ''} onchange="rLlegan.has('${a.codigo}') ? rLlegan.delete('${a.codigo}') : rLlegan.add('${a.codigo}'); rRenderActivos()" style="width:18px;height:18px">
+      <span>${esc(a.descripcion)}<br><span style="font-size:11px;color:var(--text-secondary)">${a.codigo} · ahora en ${esc(rNomUbic(a.ubicacion))}</span></span></label>`).join('')
+    || `<div style="font-size:12px;color:var(--text-secondary)">${q ? 'Sin resultados.' : 'Escribe arriba para buscar.'}</div>`;
+  const aqui = obra ? ACTIVOS.filter(a => a.ubicacion === obra) : [];
+  document.getElementById('rSalenGroup').classList.toggle('hidden', !aqui.length);
+  document.getElementById('rSalen').innerHTML = aqui.map(a => `
+    <label class="viaje-row" style="display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:13px;cursor:pointer">
+      <input type="checkbox" ${rSalen.has(a.codigo) ? 'checked' : ''} onchange="rSalen.has('${a.codigo}') ? rSalen.delete('${a.codigo}') : rSalen.add('${a.codigo}')" style="width:18px;height:18px">
+      <span>${esc(a.descripcion)}<br><span style="font-size:11px;color:var(--text-secondary)">${a.codigo} · aquí desde ${a.desde || '—'}</span></span></label>`).join('');
+}
+function rUbicaciones() {
+  const porUbic = {};
+  ACTIVOS.forEach(a => (porUbic[a.ubicacion] = porUbic[a.ubicacion] || []).push(a));
+  const orden = Object.keys(porUbic).sort((a, b) => (a === 'BODEGA') - (b === 'BODEGA') || a.localeCompare(b));
+  document.getElementById('rUbicaciones').innerHTML = orden.map(u => `<div class="rep-item"><b>${esc(rNomUbic(u))}</b> (${porUbic[u].length})
+    <div class="rep-meta">${porUbic[u].map(a => esc(a.descripcion.split(',')[0])).join(' · ')}</div></div>`).join('');
+}
+async function rRegistrar() {
+  const obra = document.getElementById('rObra').value;
+  if (!obra) return showTmpError('rError', 'Elige la obra.');
+  const personal = Object.values(rSel).map(({ rh_codigo, hora_inicio, hora_fin }) => ({ rh_codigo, hora_inicio, hora_fin }));
+  if (personal.some(x => !x.hora_inicio || !x.hora_fin || x.hora_fin <= x.hora_inicio)) return showTmpError('rError', 'Revisa los horarios: la hora de salida debe ser después de la de entrada.');
+  if (!personal.length && !rLlegan.size && !rSalen.size) return showTmpError('rError', 'Marca al menos una persona o una herramienta.');
+  const p = { fecha: document.getElementById('rFecha').value || hoyISO(), codigo_obra: obra, personal, llegan: [...rLlegan], salen: [...rSalen], notas: document.getElementById('rNotas').value.trim() };
+  const b = document.getElementById('rBtn'); b.disabled = true; b.textContent = 'Guardando...';
+  try {
+    await api('rpc/registrar_reporte_recursos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p }) });
+    ACTIVOS = await api('v_activos_movibles?select=*&order=codigo.asc');
+    rReset(); rHistorial();
+    const ok = document.getElementById('rError'); ok.style.cssText = 'background:#e6f4ea;border-color:#b7dfc3;color:#2d6a4f';
+    showTmpError('rError', '✓ Reporte guardado.'); setTimeout(() => ok.style.cssText = '', 5000);
+  } catch (e) {
+    const t = e.message || '';
+    let msg = 'Error al guardar. Intenta de nuevo.';
+    const m = t.match(/TRASLAPE: (\S+) ([^"]+)/);
+    if (m) { const per = PERSONAL.find(x => x.codigo === m[1]); msg = `${per ? per.nombre : m[1]} ${m[2]}. Ajusta su horario: no puede estar en dos lugares a la misma hora.`; }
+    showTmpError('rError', msg);
+    b.disabled = false; b.textContent = '✓ Guardar reporte del día';
+  }
+}
+async function rHistorial() {
+  const cont = document.getElementById('rHistorial');
+  try {
+    const reps = await api('reporte_recursos?select=fecha,codigo_obra,notas,reporte_recursos_personal(rh_codigo,hora_inicio,hora_fin),movimientos_activos(activo_codigo,destino)&order=fecha.desc,created_at.desc&limit=8');
+    if (!reps.length) { cont.innerHTML = '<div class="saldo-loading">Aún no hay reportes.</div>'; return; }
+    const nomPer = c => ((PERSONAL.find(p => p.codigo === c) || {}).nombre || c).split(' ').slice(0, 2).join(' ');
+    const nomAct = c => ((ACTIVOS.find(a => a.codigo === c) || {}).descripcion || c).split(',')[0];
+    cont.innerHTML = reps.map(r => {
+      const per = r.reporte_recursos_personal || [], mov = r.movimientos_activos || [];
+      return `<div class="rep-item"><b>${r.fecha} · ${esc(r.codigo_obra)}</b> — ${per.length} persona${per.length === 1 ? '' : 's'}
+        <div class="rep-meta">${per.map(x => esc(nomPer(x.rh_codigo)) + ' ' + x.hora_inicio.slice(0, 5) + '–' + x.hora_fin.slice(0, 5)).join(' · ')}</div>
+        ${mov.length ? `<div class="rep-meta">${mov.map(x => (x.destino === 'BODEGA' ? '↩ ' : '→ ') + esc(nomAct(x.activo_codigo))).join(' · ')}</div>` : ''}
+        ${r.notas ? `<div class="rep-meta">${esc(r.notas)}</div>` : ''}</div>`;
+    }).join('');
+  } catch (e) { cont.innerHTML = '<div class="saldo-loading">No se pudo cargar.</div>'; }
+}
+
 // ── MAQUINARIA EOMA ──
 let MAQS = [], PERSONAL = [], mMaq = null, mEstado = null, mDiesel = null, mListo = false;
 const MATERIALES = ['Arenón', 'Grava', 'Base', 'Relleno', 'Tierra', 'Arena', 'Retiro de escombro', 'Retiro de tierra', 'Otro'];
@@ -968,7 +1126,7 @@ async function mInit() {
   if (!mListo) {
     try {
       MAQS = await api('maquinaria_reportable?select=*&modulo=eq.maquinaria_eoma&order=orden.asc');
-      PERSONAL = await api('v_personal_app?select=codigo,nombre&order=nombre.asc');
+      PERSONAL = await api('v_personal_app?select=codigo,nombre,empresa&order=nombre.asc');
     } catch (e) { return showTmpError('mError', 'No se pudo cargar la lista de máquinas.'); }
     PERSONAL.sort((a, b) => (OPERADORES_PRIMERO.includes(b.codigo) - OPERADORES_PRIMERO.includes(a.codigo)) || a.nombre.localeCompare(b.nombre));
     mListo = true;
