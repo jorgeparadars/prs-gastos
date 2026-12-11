@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="PRS Gastos">
+<meta name="apple-mobile-web-app-title" content="PRS / EOMA">
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAFMklEQVR4nO3cv28cRRiH8XcvdoTBAiIKXJrWSDQUpkdCoqBENCCEHZAo0oDIHxDR8KOmcQxIJKJOiZSIDmQk6LCEaFzaFAQicSFnh6WIHNnO3d7uzjs7u995Pm3i3SkevZ6bW29hCe1vrpUp7484VrZ3i1T37uzGxJu3riKPehMixjQx445yYUJGHTHCdr0gIaMNz7BdLkTI8OAR9ij0AsQMLx4tBQVNzPAW2lSrEU/I6EKbLUjjCU3M6Eqb1hoFTczoWtPmagdNzEilSXu1giZmpFa3wblBEzP6ok6LwefQQJ9UBs10Rt/Ma3Jm0MSMvqpqc2rQxIy+m9Uoe2hIeSRopjOGYlqrTGhIORU00xlDc7ZZJjSkPAya6YyhOtkuExpSCBpSRmZsNzB8xw0zoSGFoCGFoCFlIfUC2nj26q+pl5CNg4vPp15CIyM+EELF/uZayZYDUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUgb5opk2dnZ2Ui8hufX19dRLiI4JDSkEDSnZbDlSWN3amPlve+9+2eFK8kHQzqoinvX/iNsPQTupG3LVzxJ2OPbQDqbF/MSrF12ug2aymdCxjqzOvj+5WFq2x19+05Zfe99sdM7G331l5dGk9vVWtzZ4/3UAJnSAaS8Df+q9z6z8528rJ/+alf/Z8usfulwX9RB0S7OiW3zuBbv7ww0zK2188xu7v7/nen1UI+gWqmKb/PaTPfnOx2bnFq04v2Tj77+Nch9MR9DO7mxdtsPff7ZiYdGeuXLDHnvxldRLygpBNzRvapZHhza+dd3Ke2O7/fmGLb9xOer9cBpBO7vw0ddWLCyamdn9vw7Mjg4TrygvBO1sfOuaPf3BVSvOL9mFS1/YnWtXUi8pKwTdQJ1f//d+uWm3P33bysld+/OTt2yy+2Mn98UDBB3JH5deSr2ELGXzTaHHA/6r4ctozWP9POAPDAxBQwpBQwpBQwpBN5DqAXwe/K+PoCElm2M7ryOrgy2XyzSSw3GbFyZ0Q13/NQl/vdIMQUMKQbfQ1dRkOjdH0C3Fjo2Y2yHoALGiI+b2CDqQd3zEHIagHXhFSMzhsjmHju04xjYP4xOyH4J2djLOqriJOI5sgk7yBv+KZzD2Eqwnh28c2UNDCkFDCkFDCkFDCkFDCkFDSjbHdjkcWYEJDTEEDSkEDSkEDSkEDSkEDSkEDSkEDSkEDSnZfFOY5AH/nsnh21ImNKQQNKQQNKQQNKQQNKQQNKRkc2yXw5EVmNAQQ9CQQtCQQtCQQtCQQtCQQtCQQtCQQtCQks03hTzgn8e3pUxoSCFoSCFoSCFoSCFoSCFoSMnm2C6HIyswoSGGoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGl2N9cK1MvAvDChIYUgoaU0cr2bpF6EYCHle3dggkNKQQNKQQNKQQNKSOzB5vp1AsBQhw3zISGFIKGlIdBs+3AUJ1slwkNKaeCZkpjaM42y4SGlEeCZkpjKKa1yoSGlKlBM6XRd7ManTmhiRp9VdVm5ZaDqNE385pkDw0pc4NmSqMv6rRYa0ITNVKr22DtLQdRI5Um7TXaQxM1uta0ucYfCokaXWnTWlCcvHUJMYQMzaBjO6Y1vIU2FXwOTdTw4tGSa4xsQdCG51CMMl0JG3XE+O0edbtA2Jgm5ja1s/0vceetq89aST/QEbmmlAcF/wPcnVgqBwqo8gAAAABJRU5ErkJggg==">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAFMklEQVR4nO3cv28cRRiH8XcvdoTBAiIKXJrWSDQUpkdCoqBENCCEHZAo0oDIHxDR8KOmcQxIJKJOiZSIDmQk6LCEaFzaFAQicSFnh6WIHNnO3d7uzjs7u995Pm3i3SkevZ6bW29hCe1vrpUp7484VrZ3i1T37uzGxJu3riKPehMixjQx445yYUJGHTHCdr0gIaMNz7BdLkTI8OAR9ij0AsQMLx4tBQVNzPAW2lSrEU/I6EKbLUjjCU3M6Eqb1hoFTczoWtPmagdNzEilSXu1giZmpFa3wblBEzP6ok6LwefQQJ9UBs10Rt/Ma3Jm0MSMvqpqc2rQxIy+m9Uoe2hIeSRopjOGYlqrTGhIORU00xlDc7ZZJjSkPAya6YyhOtkuExpSCBpSRmZsNzB8xw0zoSGFoCGFoCFlIfUC2nj26q+pl5CNg4vPp15CIyM+EELF/uZayZYDUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUggaUgb5opk2dnZ2Ui8hufX19dRLiI4JDSkEDSnZbDlSWN3amPlve+9+2eFK8kHQzqoinvX/iNsPQTupG3LVzxJ2OPbQDqbF/MSrF12ug2aymdCxjqzOvj+5WFq2x19+05Zfe99sdM7G331l5dGk9vVWtzZ4/3UAJnSAaS8Df+q9z6z8528rJ/+alf/Z8usfulwX9RB0S7OiW3zuBbv7ww0zK2188xu7v7/nen1UI+gWqmKb/PaTPfnOx2bnFq04v2Tj77+Nch9MR9DO7mxdtsPff7ZiYdGeuXLDHnvxldRLygpBNzRvapZHhza+dd3Ke2O7/fmGLb9xOer9cBpBO7vw0ddWLCyamdn9vw7Mjg4TrygvBO1sfOuaPf3BVSvOL9mFS1/YnWtXUi8pKwTdQJ1f//d+uWm3P33bysld+/OTt2yy+2Mn98UDBB3JH5deSr2ELGXzTaHHA/6r4ctozWP9POAPDAxBQwpBQwpBQwpBN5DqAXwe/K+PoCElm2M7ryOrgy2XyzSSw3GbFyZ0Q13/NQl/vdIMQUMKQbfQ1dRkOjdH0C3Fjo2Y2yHoALGiI+b2CDqQd3zEHIagHXhFSMzhsjmHju04xjYP4xOyH4J2djLOqriJOI5sgk7yBv+KZzD2Eqwnh28c2UNDCkFDCkFDCkFDCkFDCkFDSjbHdjkcWYEJDTEEDSkEDSkEDSkEDSkEDSkEDSkEDSkEDSnZfFOY5AH/nsnh21ImNKQQNKQQNKQQNKQQNKQQNKRkc2yXw5EVmNAQQ9CQQtCQQtCQQtCQQtCQQtCQQtCQQtCQks03hTzgn8e3pUxoSCFoSCFoSCFoSCFoSCFoSMnm2C6HIyswoSGGoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGFoCGl2N9cK1MvAvDChIYUgoaU0cr2bpF6EYCHle3dggkNKQQNKQQNKQQNKSOzB5vp1AsBQhw3zISGFIKGlIdBs+3AUJ1slwkNKaeCZkpjaM42y4SGlEeCZkpjKKa1yoSGlKlBM6XRd7ManTmhiRp9VdVm5ZaDqNE385pkDw0pc4NmSqMv6rRYa0ITNVKr22DtLQdRI5Um7TXaQxM1uta0ucYfCokaXWnTWlCcvHUJMYQMzaBjO6Y1vIU2FXwOTdTw4tGSa4xsQdCG51CMMl0JG3XE+O0edbtA2Jgm5ja1s/0vceetq89aST/QEbmmlAcF/wPcnVgqBwqo8gAAAABJRU5ErkJggg==">
-<title>PRS Gastos</title>
+<title>PRS / EOMA</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; min-height: 100vh; }
-:root { --orange: #E8632A; --orange-light: #FDF0EA; --orange-dark: #B84E1E; --border: #e0e0e0; --text: #1a1a1a; --text-secondary: #666; --bg: #fff; --bg-secondary: #f8f8f8; --green: #2d6a4f; --green-light: #e6f4ea; }
+:root { --orange: #173A66; --orange-light: #E8EDF5; --orange-dark: #173A66; --accent: #91AE3C; --on-primary: #fff; --border: #e0e0e0; --text: #1a1a1a; --text-secondary: #666; --bg: #fff; --bg-secondary: #f8f8f8; --green: #2d6a4f; --green-light: #e6f4ea; }
 .app { max-width: 420px; margin: 0 auto; background: var(--bg); min-height: 100vh; position: relative; }
 
 /* ── PANTALLA DE SELECCIÓN DE USUARIO ── */
@@ -36,7 +36,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 .header-title { font-size: 17px; font-weight: 600; color: var(--text); }
 .header-sub { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
 .header-user { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.header-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--orange); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.header-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 16px; }
 .header-name { font-size: 12px; font-weight: 600; color: var(--text); max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-switch { font-size: 10px; color: var(--text-secondary); }
 
@@ -45,7 +45,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 .main-nav.two-cols { grid-template-columns: 1fr 1fr; }
 .main-nav.three-cols { grid-template-columns: 1fr 1fr 1fr; }
 .nav-btn { padding: 11px 6px; text-align: center; font-size: 13px; font-weight: 500; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; background: none; border-top: none; border-left: none; border-right: none; font-family: inherit; }
-.nav-btn.active { color: var(--orange); border-bottom-color: var(--orange); }
+.nav-btn.active { color: var(--orange-dark); border-bottom-color: var(--orange); font-weight: 600; }
 
 .status-bar { height: 3px; background: #eee; }
 .status-fill { height: 100%; background: var(--orange); width: 0%; transition: width 0.3s; }
@@ -90,7 +90,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .ai-row:last-child { border-bottom: none; }
 .ai-row-label { font-size: 12px; color: var(--text-secondary); }
 .ai-row-val { font-size: 13px; font-weight: 600; color: var(--text); text-align: right; max-width: 60%; }
-.btn-primary { width: 100%; padding: 14px; background: var(--orange); color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; transition: opacity 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 0.5rem; }
+.btn-primary { width: 100%; padding: 14px; background: var(--orange); color: var(--on-primary); border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; transition: opacity 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 0.5rem; }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-primary:active:not(:disabled) { opacity: 0.85; }
 .btn-secondary { width: 100%; padding: 11px; background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; cursor: pointer; font-family: inherit; margin-top: 8px; transition: background 0.15s; }
@@ -160,7 +160,7 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
 .hidden { display: none !important; }
 .unit-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 1.25rem 0; background: var(--bg); }
 .unit-btn { padding: 10px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--bg); font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; color: var(--text-secondary); letter-spacing: 0.04em; }
-.unit-btn.active { border-color: var(--orange); background: var(--orange-light); color: var(--orange-dark); }
+.unit-btn.active { border-color: var(--orange-dark); background: var(--orange-light); color: var(--orange-dark); }
 .viaje-row { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; background: var(--bg-secondary); }
 .viaje-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 .viaje-grid input, .viaje-row select { font-size: 14px; padding: 9px 10px; }
@@ -176,7 +176,7 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
   <!-- ── LOGIN ── -->
   <div id="loginScreen" class="user-select-screen">
     <div class="user-select-logo">🧾</div>
-    <div class="user-select-title">PRS Efectivo</div>
+    <div class="user-select-title">PRS / EOMA</div>
     <div class="user-select-sub">Inicia sesión con tu cuenta</div>
     <form id="loginForm" style="width:100%;display:flex;flex-direction:column;gap:10px;" autocomplete="on">
       <div class="field-group" style="margin-bottom:0">
@@ -189,6 +189,14 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
       </div>
       <div class="error-msg" id="loginError"></div>
       <button type="submit" class="btn-primary" id="loginSubmit" style="margin-top:4px">Entrar</button>
+      <button type="button" class="link-btn" style="align-self:center" onclick="olvideContrasena()">¿Olvidaste tu contraseña o es tu primera vez?</button>
+    </form>
+    <form id="nuevaPassForm" class="hidden" style="width:100%;display:flex;flex-direction:column;gap:10px;">
+      <div style="font-size:14px;color:var(--text-secondary);text-align:center">Escribe tu nueva contraseña (mínimo 8 caracteres).</div>
+      <input type="password" id="nuevaPass1" autocomplete="new-password" placeholder="Nueva contraseña" required minlength="8">
+      <input type="password" id="nuevaPass2" autocomplete="new-password" placeholder="Repítela" required minlength="8">
+      <div class="error-msg" id="nuevaPassError"></div>
+      <button type="submit" class="btn-primary" id="nuevaPassBtn">Guardar y entrar</button>
     </form>
   </div>
 
@@ -196,7 +204,7 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
   <div id="mainApp" class="hidden">
     <div class="header">
       <div>
-        <div class="header-title">PRS Efectivo</div>
+        <div class="header-title" id="headerTitle">PRS</div>
         <div class="header-sub" id="headerSub">Grupo PRS</div>
       </div>
       <div class="header-user" onclick="cerrarSesion()">
@@ -218,10 +226,26 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
       <button class="nav-btn" data-tab="saldos" onclick="showMainTab('saldos')">💰 Caja</button>
     </div>
     <div class="status-bar"><div class="status-fill" id="statusFill"></div></div>
+    <div id="repartoBanner" class="hidden" style="margin:12px 1.25rem 0;padding:12px;border-radius:12px;border:1.5px solid #FEE002;background:#FFF8CC">
+      <div style="font-size:14px;font-weight:600;color:#1a1a1a">⛽ Combustible de tu camioneta</div>
+      <div id="repartoTexto" style="font-size:12px;color:#4A3F00;margin:4px 0 8px"></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="number" id="repartoPct" min="0" max="100" step="5" style="flex:1" placeholder="% para PRS">
+        <span style="font-size:13px;color:#555">% PRS</span>
+        <button class="btn-primary" style="width:auto;margin-top:0;padding:10px 14px;background:#1A1A1A;color:#fff" onclick="guardarReparto()">Guardar</button>
+      </div>
+      <div id="repartoEoma" style="font-size:11px;color:#4A3F00;margin-top:6px"></div>
+    </div>
 
     <!-- ── TAB GASTO ── -->
     <div id="tabGasto">
       <div class="screen" id="screenForm">
+
+        <div class="field-group">
+          <div class="label">¿Con qué se pagó?</div>
+          <div class="caja-chips" id="metodoChips"></div>
+          <div id="tarjetaNota" class="hidden" style="font-size:11px;color:var(--text-secondary);margin-top:6px">No descuenta de tu caja. Jorge lo verá en el banco ya con su obra.</div>
+        </div>
 
         <div class="field-group" id="cajaGroup">
           <div class="label">Caja de donde sale el dinero</div>
@@ -236,7 +260,7 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           </select>
         </div>
 
-        <div class="field-group">
+        <div class="field-group" id="capturaGroup">
           <div class="label">Método de captura</div>
           <div class="capture-tabs">
             <div class="capture-tab active" onclick="switchTab('foto')"><span class="capture-tab-icon">📷</span><span>Foto ticket</span></div>
@@ -302,6 +326,13 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           </div>
         </div>
 
+        <div id="bidonesGroup" class="hidden">
+          <div class="field-group"><div class="label">Litros cargados para esta obra</div><input type="number" id="bLitros" step="0.1" min="0" placeholder="Ej: 40"></div>
+          <div class="field-group"><div class="label">Fecha</div><input type="date" id="bFecha"></div>
+          <div class="field-group"><div class="label">Nota (opcional)</div><input type="text" id="bNota" placeholder="Ej: para revolvedora y bailarina"></div>
+          <div style="font-size:11px;color:var(--text-secondary);margin:-6px 0 10px">El monto lo saca Jorge del estado de cuenta del prepago. Si cargaste para dos obras, registra una por una.</div>
+        </div>
+
         <div class="error-msg" id="errorMsg"></div>
         <button class="btn-primary" id="btnRegistrar" onclick="registrarGasto()">✓ Registrar gasto</button>
       </div>
@@ -365,10 +396,14 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
 
         <div class="field-group"><div class="label">Diésel cargado (si hubo)</div>
           <div class="viaje-grid" style="margin-top:0"><input type="number" id="mDieselL" step="0.1" min="0" placeholder="Litros"><input type="number" id="mDieselM" step="0.01" min="0" placeholder="$ Monto"></div>
-          <div class="toggle-row" style="margin-top:8px" onclick="mToggleDiesel()">
-            <div><span>Lo pagué en efectivo de mi caja</span><small id="mDieselCaja">Se registra solo como gasto en tu caja</small></div>
-            <div class="switch" id="mSwitchDiesel"></div>
+          <div class="label" style="margin-top:10px">¿Con qué se pagó el diésel?</div>
+          <div class="caja-chips" id="mDieselChips">
+            <button class="caja-chip" data-m="efectivo" onclick="mSetDiesel('efectivo')">💵 Efectivo</button>
+            <button class="caja-chip" data-m="tarjeta" onclick="mSetDiesel('tarjeta')">💳 Tarjeta</button>
+            <button class="caja-chip" data-m="qr" onclick="mSetDiesel('qr')">⛽ QR prepago</button>
+            <button class="caja-chip" data-m="recurso_prs" onclick="mSetDiesel('recurso_prs')">⚠️ Con recurso de PRS</button>
           </div>
+          <div id="mDieselCaja" style="font-size:11px;color:var(--text-secondary);margin-top:6px"></div>
         </div>
         <div class="field-group"><div class="label">Notas (opcional)</div><input type="text" id="mNotas" placeholder="Algo que Jorge deba saber"></div>
 
@@ -391,9 +426,13 @@ let PERFIL = null;        // fila de usuarios_app
 let CAJAS = [];           // cajas visibles para el usuario (RLS)
 let cajaSel = null;       // caja elegida para el gasto
 let UNIDAD = null;        // 'PRS Construcciones' | 'Constructora EOMA'
-const COLORES = { 'PRS Construcciones': ['#E8632A', '#FDF0EA', '#B84E1E'], 'Constructora EOMA': ['#2C6E9B', '#E8F1F8', '#1D4E70'] };
+// [principal, fondo claro, texto oscuro, acento, texto sobre botón]
+// Manual de identidad PRS: azul R23 G58 B102, verde R145 G174 B60, gris R91, negro R35 G31 B32. EOMA: amarillo del logo #FEE002 con negro.
+const COLORES = { 'PRS Construcciones': ['#173A66', '#E8EDF5', '#173A66', '#91AE3C', '#fff'], 'Constructora EOMA': ['#FEE002', '#FFF8CC', '#231F20', '#231F20', '#231F20'] };
 let currentTab = 'foto';
 let conFactura = false;
+let metodoPago = 'efectivo';   // 'efectivo' o id de tarjeta
+let TARJETAS = [];
 let proyectosCache = [];
 
 // ── SESIÓN ──
@@ -443,6 +482,7 @@ function showLogin(msg) {
   document.getElementById('loginScreen').classList.remove('hidden');
   document.getElementById('mainApp').classList.add('hidden');
   const err = document.getElementById('loginError');
+  err.style.cssText = '';
   if (msg) { err.textContent = msg; err.classList.add('visible'); } else err.classList.remove('visible');
 }
 function cerrarSesion() { clearSession(); PERFIL = null; showLogin(); }
@@ -454,6 +494,7 @@ async function iniciarApp() {
     PERFIL = perfiles[0];
     if (!PERFIL) { cerrarSesion(); showLogin('Tu cuenta no está dada de alta en la app. Avísale a Jorge.'); return; }
     CAJAS = await api('v_saldos_cajas?select=*&order=nombre.asc');
+    try { TARJETAS = await api(`tarjetas_pago?select=id,nombre,unidad_negocio&activa=eq.true&responsable=eq.${PERFIL.iniciales}&order=nombre.asc`); } catch (e) { TARJETAS = []; }
   } catch (e) { if (e.message !== 'sin sesión') showLogin('No se pudo conectar. Revisa tu internet e intenta de nuevo.'); return; }
 
   document.getElementById('loginScreen').classList.add('hidden');
@@ -461,6 +502,7 @@ async function iniciarApp() {
   document.getElementById('headerName').textContent = PERFIL.nombre.split(' ')[0];
   document.getElementById('headerSub').textContent = PERFIL.es_admin ? 'Administrador' : `${CAJAS.length} caja${CAJAS.length === 1 ? '' : 's'}`;
 
+  revisarReparto();
   const unidades = misUnidades();
   document.getElementById('unitBar').classList.toggle('hidden', unidades.length < 2);
   elegirUnidad(unidades[0] || 'PRS Construcciones', true);
@@ -493,17 +535,20 @@ function misUnidades() {
 }
 function elegirUnidad(u, inicial) {
   UNIDAD = u;
-  const [c1, c2, c3] = COLORES[u] || COLORES['PRS Construcciones'];
+  const [c1, c2, c3, c4, c5] = COLORES[u] || COLORES['PRS Construcciones'];
   const st = document.documentElement.style;
   st.setProperty('--orange', c1); st.setProperty('--orange-light', c2); st.setProperty('--orange-dark', c3);
+  st.setProperty('--accent', c4); st.setProperty('--on-primary', c5);
   document.querySelectorAll('.unit-btn').forEach(b => b.classList.toggle('active', b.dataset.u === u));
   document.getElementById('headerSub').textContent = u;
+  document.getElementById('headerTitle').textContent = u === 'Constructora EOMA' ? 'EOMA' : 'PRS';
   const maq = u === 'Constructora EOMA' && tieneMaquinaria();
   document.getElementById('navMaq').classList.toggle('hidden', !maq);
   document.getElementById('mainNav').className = 'main-nav ' + (maq ? 'three-cols' : 'two-cols');
   const mias = misCajas();
   cajaSel = mias.length ? mias[0] : null;
   renderCajaChips();
+  if (document.getElementById('metodoChips')) elegirMetodo(metodoPago);
   if (!inicial && proyectosCache.length) { document.getElementById('obraSearch').value = ''; renderProyectoOptions(proyectosFiltrados()); }
   if (!inicial && mListo) mReset();
   showMainTab('gasto');
@@ -624,6 +669,30 @@ async function cargarSaldos() {
           </div>`;
       });
     }
+    try {
+      const tj = await api(`gastos_tarjeta?select=fecha,monto,proveedor,concepto,codigo,responsable,con_factura,conciliado,tarjetas_pago(nombre)&unidad_negocio=eq.${encodeURIComponent(UNIDAD)}&order=fecha.desc,created_at.desc&limit=15`);
+      if (tj.length) {
+        html += `<div class="saldo-section-title">Pagado con tarjeta</div>`;
+        tj.forEach(t => {
+          html += `<div class="historial-item"><div class="historial-left"><div class="historial-dot" style="background:#7a7a7a"></div><div>
+            <div class="historial-desc">${esc([t.proveedor, t.concepto].filter(Boolean).join(' — ') || 'Gasto con tarjeta')}${t.con_factura ? '<span class="badge-factura">factura</span>' : ''}</div>
+            <div class="historial-meta">${t.fecha}${t.tarjetas_pago ? ' · ' + esc(t.tarjetas_pago.nombre) : ''}${PERFIL.es_admin ? ' · ' + t.responsable : ''}${t.codigo ? ' · ' + esc(t.codigo) : ''}${t.conciliado ? ' · ✓ banco' : ''}</div></div></div>
+            <div class="historial-monto" style="color:#555">💳 $${fmt(t.monto)}</div></div>`;
+        });
+      }
+    } catch (e) {}
+    if (PERFIL.es_admin) {
+      try {
+        const rb = await api(`reembolsos_interempresa?select=fecha,concepto,litros,monto,codigo&estado=eq.pendiente&empresa_que_debe=eq.${encodeURIComponent(UNIDAD)}&order=fecha.desc`);
+        if (rb.length) {
+          const tot = rb.reduce((a, r) => a + Number(r.monto || 0), 0);
+          const yo = UNIDAD === 'Constructora EOMA' ? 'EOMA' : 'PRS', otra = yo === 'EOMA' ? 'PRS' : 'EOMA';
+          html += `<div class="saldo-section-title">${yo} debe reponer a ${otra}: $${fmt(tot)}</div>` + rb.map(r => `<div class="historial-item"><div class="historial-left"><div class="historial-dot" style="background:#c0392b"></div><div>
+            <div class="historial-desc">${esc(r.concepto)}</div><div class="historial-meta">${r.fecha}${r.codigo ? ' · ' + esc(r.codigo) : ''}${r.litros ? ' · ' + r.litros + ' L' : ''}</div></div></div>
+            <div class="historial-monto" style="color:#c0392b">$${fmt(r.monto || 0)}</div></div>`).join('');
+        }
+      } catch (e) {}
+    }
     content.innerHTML = html || '<div class="saldo-loading">Sin cajas asignadas.</div>';
   } catch (err) {
     if (err.message !== 'sin sesión') content.innerHTML = '<div class="saldo-loading">Error al cargar. Verifica tu conexión.</div>';
@@ -673,6 +742,25 @@ function switchTab(tab) {
   document.querySelectorAll('.capture-tab').forEach((t, i) => t.classList.toggle('active', ['foto', 'voz', 'manual'][i] === tab));
   document.querySelectorAll('.capture-panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
+}
+function elegirMetodo(m) {
+  metodoPago = m;
+  const cont = document.getElementById('metodoChips');
+  cont.innerHTML = `<button class="caja-chip ${m === 'efectivo' ? 'active' : ''}" onclick="elegirMetodo('efectivo')">💵 Efectivo</button>` +
+    TARJETAS.map(t => `<button class="caja-chip ${m === t.id ? 'active' : ''}" onclick="elegirMetodo('${t.id}')">💳 ${esc(t.nombre)}</button>`).join('') +
+    (UNIDAD === 'PRS Construcciones' ? `<button class="caja-chip ${m === 'bidones' ? 'active' : ''}" onclick="elegirMetodo('bidones')">⛽ Bidones con QR</button>` : '');
+  if (m === 'bidones' && UNIDAD !== 'PRS Construcciones') return elegirMetodo('efectivo');
+  const bid = m === 'bidones';
+  ['capturaGroup', 'camposGasto'].forEach(id => document.getElementById(id).classList.toggle('hidden', bid));
+  document.getElementById('bidonesGroup').classList.toggle('hidden', !bid);
+  if (bid && !document.getElementById('bFecha').value) document.getElementById('bFecha').value = hoyISO();
+  document.getElementById('btnRegistrar').innerHTML = bid ? '✓ Registrar carga de bidones' : '✓ Registrar gasto';
+  const tj = TARJETAS.find(t => t.id === m);
+  const nota = document.getElementById('tarjetaNota');
+  nota.classList.toggle('hidden', !tj);
+  if (tj) nota.textContent = 'No descuenta de tu caja. Jorge lo verá en el banco ya con su obra.' + (tj.unidad_negocio !== UNIDAD ? ` Ojo: es tarjeta de ${tj.unidad_negocio === 'Constructora EOMA' ? 'EOMA' : 'PRS'} pagando un gasto de ${UNIDAD === 'Constructora EOMA' ? 'EOMA' : 'PRS'}. Queda anotado que ${UNIDAD === 'Constructora EOMA' ? 'EOMA' : 'PRS'} se lo tiene que reponer a ${tj.unidad_negocio === 'Constructora EOMA' ? 'EOMA' : 'PRS'}.` : '');
+  renderCajaChips();
+  if (tj || bid) document.getElementById('cajaGroup').classList.add('hidden');
 }
 function toggleFactura() { conFactura = !conFactura; document.getElementById('switchFactura').classList.toggle('on', conFactura); }
 function updateProgress() {
@@ -737,11 +825,14 @@ function showTmpError(id, msg) {
 }
 
 async function registrarGasto() {
-  if (!cajaSel) return showError('No tienes caja asignada.');
+  if (metodoPago === 'bidones') return registrarBidones();
+  const tarjeta = metodoPago !== 'efectivo';
+  if (!tarjeta && !cajaSel) return showError('No tienes caja asignada.');
   const codigo = document.getElementById('obra').value;
   if (!codigo && !esEoma()) return showError('Selecciona la obra o proyecto.');
   const monto = parseFloat(document.getElementById('fMonto').value);
   if (!monto || monto <= 0) return showError('Ingresa un monto válido.');
+  if (tarjeta) return registrarGastoTarjeta(codigo, monto);
   if (monto > Number(cajaSel.saldo) && !confirmarSaldo(monto)) return;
   const rec = {
     caja_id: cajaSel.caja_id,
@@ -765,6 +856,40 @@ async function registrarGasto() {
     btn.disabled = false; btn.innerHTML = '✓ Registrar gasto';
   }
 }
+async function registrarGastoTarjeta(codigo, monto) {
+  const rec = {
+    fecha: document.getElementById('fFecha').value || hoyISO(), monto,
+    proveedor: document.getElementById('fProveedor').value.trim() || null,
+    concepto: document.getElementById('fConcepto').value.trim() || null,
+    categoria: document.getElementById('fCategoria').value,
+    codigo: codigo || null, unidad_negocio: UNIDAD, responsable: PERFIL.iniciales, con_factura: conFactura, tarjeta_id: metodoPago
+  };
+  const btn = document.getElementById('btnRegistrar');
+  btn.disabled = true; btn.textContent = 'Registrando...';
+  try {
+    await api('gastos_tarjeta', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(rec) });
+    mostrarExito(Object.assign({ tarjeta: (TARJETAS.find(t => t.id === metodoPago) || {}).nombre || 'Tarjeta' }, rec));
+  } catch (e) {
+    showError('Error al guardar. Intenta de nuevo.');
+    btn.disabled = false; btn.innerHTML = '✓ Registrar gasto';
+  }
+}
+async function registrarBidones() {
+  const codigo = document.getElementById('obra').value;
+  if (!codigo) return showError('Selecciona la obra a la que se llevó el combustible.');
+  const litros = parseFloat(document.getElementById('bLitros').value);
+  if (!litros || litros <= 0) return showError('Escribe los litros.');
+  const rec = { fecha: document.getElementById('bFecha').value || hoyISO(), codigo, litros, notas: document.getElementById('bNota').value.trim() || null, responsable: PERFIL.iniciales };
+  const btn = document.getElementById('btnRegistrar'); btn.disabled = true; btn.textContent = 'Registrando...';
+  try {
+    await api('cargas_bidones', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(rec) });
+    document.getElementById('screenForm').classList.add('hidden');
+    document.getElementById('screenSuccess').classList.remove('hidden');
+    document.getElementById('successDetail').textContent = 'Carga de bidones con QR registrada';
+    document.getElementById('successCard').innerHTML = [['Obra', codigo], ['Litros', litros], ['Fecha', rec.fecha]]
+      .map(([l, v]) => `<div class="success-card-row"><span class="success-card-label">${l}</span><span class="success-card-val">${esc(String(v))}</span></div>`).join('');
+  } catch (e) { showError('Error al guardar. Intenta de nuevo.'); btn.disabled = false; btn.textContent = '✓ Registrar carga de bidones'; }
+}
 let avisoSaldoMostrado = false;
 function confirmarSaldo(monto) {
   if (avisoSaldoMostrado) return true;
@@ -776,16 +901,16 @@ function mostrarExito(r) {
   document.getElementById('screenForm').classList.add('hidden');
   document.getElementById('screenSuccess').classList.remove('hidden');
   document.getElementById('statusFill').style.width = '100%';
-  document.getElementById('successDetail').textContent = `${cajaSel.nombre} · saldo restante $${fmt(cajaSel.saldo)}`;
+  document.getElementById('successDetail').textContent = r.tarjeta ? `Pagado con tarjeta ${r.tarjeta} · ${UNIDAD}` : `${cajaSel.nombre} · saldo restante $${fmt(cajaSel.saldo)}`;
   document.getElementById('successCard').innerHTML = [
     ['Obra', r.codigo || 'General EOMA'], ['Monto', '$' + fmt(r.monto)], ['Proveedor', r.proveedor || '—'],
-    ['Concepto', r.concepto || '—'], ['Categoría', r.categoria], ['Factura', r.con_factura ? 'Sí' : 'No'], ['Fecha', r.fecha]
+    ['Concepto', r.concepto || '—'], ['Categoría', r.categoria], ['Pago', r.tarjeta ? 'Tarjeta ' + r.tarjeta : 'Efectivo'], ['Factura', r.con_factura ? 'Sí' : 'No'], ['Fecha', r.fecha]
   ].map(([l, v]) => `<div class="success-card-row"><span class="success-card-label">${l}</span><span class="success-card-val">${esc(String(v))}</span></div>`).join('');
 }
 function nuevoGasto() {
   document.getElementById('screenForm').classList.remove('hidden');
   document.getElementById('screenSuccess').classList.add('hidden');
-  ['obraSearch', 'textoVoz', 'fMonto', 'fProveedor', 'fConcepto'].forEach(id => document.getElementById(id).value = '');
+  ['obraSearch', 'textoVoz', 'fMonto', 'fProveedor', 'fConcepto', 'bLitros', 'bNota', 'bFecha'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('obra').value = '';
   document.getElementById('fCategoria').value = 'Otros';
   document.getElementById('fFecha').value = hoyISO();
@@ -793,6 +918,7 @@ function nuevoGasto() {
   document.getElementById('photoPreview').style.display = 'none';
   document.getElementById('fileInput').value = '';
   conFactura = false; document.getElementById('switchFactura').classList.remove('on');
+  elegirMetodo('efectivo');
   avisoSaldoMostrado = false;
   switchTab('foto');
   const btn = document.getElementById('btnRegistrar'); btn.disabled = false; btn.innerHTML = '✓ Registrar gasto';
@@ -800,8 +926,41 @@ function nuevoGasto() {
   updateProgress();
 }
 
+// ── REPARTO SEMANAL DE COMBUSTIBLE (vehículos de uso mixto) ──
+let REPARTO = null; // { activo_codigo, nombre_corto, semana }
+function lunesDe(d) { const x = new Date(d); x.setHours(12); const dow = (x.getDay() + 6) % 7; x.setDate(x.getDate() - dow); return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+async function revisarReparto() {
+  try {
+    const veh = await api(`vehiculos_uso_mixto?select=activo_codigo,nombre_corto&activo=eq.true&responsable=eq.${PERFIL.iniciales}`);
+    if (!veh.length) return;
+    const hoy = new Date(), dow = (hoy.getDay() + 6) % 7; // 0=lunes … 4=viernes
+    const semana = dow >= 4 ? lunesDe(hoy) : lunesDe(new Date(hoy.getTime() - 7 * 86400000));
+    const v = veh[0];
+    const ya = await api(`reparto_combustible_semanal?select=id&activo_codigo=eq.${v.activo_codigo}&semana_inicio=eq.${semana}`);
+    if (ya.length) return;
+    const prev = await api(`reparto_combustible_semanal?select=pct_prs&activo_codigo=eq.${v.activo_codigo}&order=semana_inicio.desc&limit=1`);
+    REPARTO = { activo_codigo: v.activo_codigo, semana };
+    const fin = new Date(semana + 'T12:00:00'); fin.setDate(fin.getDate() + 6);
+    document.getElementById('repartoTexto').textContent = `Semana del ${semana.slice(8)}/${semana.slice(5, 7)} al ${String(fin.getDate()).padStart(2, '0')}/${String(fin.getMonth() + 1).padStart(2, '0')}: ¿qué parte del combustible de la ${v.nombre_corto} fue para PRS (siniestros)?`;
+    const inp = document.getElementById('repartoPct');
+    inp.value = prev.length ? prev[0].pct_prs : '';
+    inp.oninput = () => { const n = Number(inp.value); document.getElementById('repartoEoma').textContent = inp.value === '' ? '' : `El ${Math.max(0, 100 - n)}% restante se carga a EOMA.`; };
+    inp.oninput();
+    document.getElementById('repartoBanner').classList.remove('hidden');
+  } catch (e) {}
+}
+async function guardarReparto() {
+  const pct = Number(document.getElementById('repartoPct').value);
+  if (document.getElementById('repartoPct').value === '' || pct < 0 || pct > 100) return;
+  try {
+    await api('reparto_combustible_semanal', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+      body: JSON.stringify({ semana_inicio: REPARTO.semana, activo_codigo: REPARTO.activo_codigo, responsable: PERFIL.iniciales, pct_prs: pct }) });
+    document.getElementById('repartoBanner').classList.add('hidden');
+  } catch (e) { document.getElementById('repartoEoma').textContent = 'No se pudo guardar, intenta de nuevo.'; }
+}
+
 // ── MAQUINARIA EOMA ──
-let MAQS = [], PERSONAL = [], mMaq = null, mEstado = null, mDiesel = false, mListo = false;
+let MAQS = [], PERSONAL = [], mMaq = null, mEstado = null, mDiesel = null, mListo = false;
 const MATERIALES = ['Arenón', 'Grava', 'Base', 'Relleno', 'Tierra', 'Arena', 'Retiro de escombro', 'Retiro de tierra', 'Otro'];
 const OPERADORES_PRIMERO = ['EOMA-RH-0001', 'PRS-RH-0013'];
 
@@ -819,9 +978,8 @@ async function mInit() {
 }
 function mReset() {
   document.getElementById('mFecha').value = hoyISO();
-  mMaq = MAQS[0] || null; mEstado = null; mDiesel = false;
+  mMaq = MAQS[0] || null; mEstado = null; mSetDiesel('qr');
   ['mCliente', 'mHorasVal', 'mHoroIni', 'mHoroFin', 'mTarifa', 'mDieselL', 'mDieselM', 'mNotas', 'mHIni', 'mHFin'].forEach(id => document.getElementById(id).value = '');
-  document.getElementById('mSwitchDiesel').classList.remove('on');
   delete document.getElementById('mHorasVal').dataset.edit;
   document.getElementById('mViajesList').innerHTML = '';
   const obras = proyectosCache.filter(p => !p.fijo);
@@ -832,8 +990,6 @@ function mReset() {
     '<option value="__otro">Otro cliente (escribir nombre)</option>';
   document.getElementById('mClienteWrap').classList.add('hidden');
   document.getElementById('mOperador').innerHTML = '<option value="">Selecciona...</option>' + PERSONAL.map(p => `<option value="${p.codigo}">${esc(p.nombre)}</option>`).join('');
-  const cajaEoma = misCajasTodas().find(c => c.unidad_negocio === 'Constructora EOMA');
-  document.getElementById('mDieselCaja').textContent = cajaEoma ? `Se registra como gasto en ${cajaEoma.nombre}` : 'No tienes caja asignada';
   mRenderMaq(); mSetEstado(null);
   const b = document.getElementById('mBtn'); b.disabled = false; b.innerHTML = '✓ Guardar reporte';
 }
@@ -856,7 +1012,17 @@ function mAutoHoras() {
   const a = document.getElementById('mHIni').value, b = document.getElementById('mHFin').value, h = document.getElementById('mHorasVal');
   if (a && b && !h.dataset.edit) { const [ah, am] = a.split(':').map(Number), [bh, bm] = b.split(':').map(Number); const d = (bh * 60 + bm - ah * 60 - am) / 60; if (d > 0) h.value = Math.round(d * 2) / 2; }
 }
-function mToggleDiesel() { mDiesel = !mDiesel; document.getElementById('mSwitchDiesel').classList.toggle('on', mDiesel); }
+function mSetDiesel(m) {
+  mDiesel = m;
+  document.querySelectorAll('#mDieselChips .caja-chip').forEach(b => b.classList.toggle('active', b.dataset.m === m));
+  const caja = misCajasTodas().find(c => c.unidad_negocio === 'Constructora EOMA');
+  const tj = TARJETAS.find(t => t.unidad_negocio === 'Constructora EOMA') || TARJETAS[0];
+  const bt = document.querySelector('#mDieselChips [data-m="tarjeta"]');
+  if (bt) { bt.classList.toggle('hidden', !tj); if (tj) bt.textContent = '💳 ' + tj.nombre; }
+  document.getElementById('mDieselCaja').textContent = m === 'efectivo' ? (caja ? `Se descuenta de ${caja.nombre}.` : 'No tienes caja EOMA asignada.')
+    : m === 'tarjeta' ? 'Queda registrado con su obra para cuadrarlo con el banco.' : m === 'qr' ? 'Con QR no tienes que poner nada: Jorge lo toma del estado de cuenta del prepago.'
+    : m === 'recurso_prs' ? 'Solo en urgencias. EOMA le tiene que reponer este diésel a PRS: queda anotado como pendiente. Pon litros y monto.' : '';
+}
 function mAddViaje() {
   const div = document.createElement('div');
   div.className = 'viaje-row';
@@ -877,7 +1043,7 @@ async function mRegistrar() {
   if (!mEstado) return showTmpError('mError', 'Indica si trabajó, no trabajó o estuvo en taller.');
   const num = id => { const v = document.getElementById(id).value; return v === '' ? null : Number(v); };
   const p = { fecha: document.getElementById('mFecha').value || hoyISO(), activo_codigo: mMaq.activo_codigo, estado: mEstado,
-    diesel_litros: num('mDieselL'), diesel_monto: num('mDieselM'), diesel_en_efectivo: mDiesel, notas: document.getElementById('mNotas').value.trim() };
+    diesel_litros: num('mDieselL'), diesel_monto: num('mDieselM'), diesel_metodo: mDiesel, tarjeta_id: mDiesel === 'tarjeta' ? ((TARJETAS.find(t => t.unidad_negocio === 'Constructora EOMA') || TARJETAS[0] || {}).id || null) : null, diesel_en_efectivo: mDiesel === 'efectivo', notas: document.getElementById('mNotas').value.trim() };
   if (mEstado === 'trabajo') {
     const obra = document.getElementById('mObra').value;
     if (!obra) return showTmpError('mError', 'Elige la obra o cliente.');
@@ -902,10 +1068,11 @@ async function mRegistrar() {
       if (!p.viajes.length) return showTmpError('mError', 'Agrega al menos un material con su número de viajes.');
     }
   }
-  if (mDiesel) {
-    if (!(p.diesel_monto > 0)) return showTmpError('mError', 'Escribe el monto del diésel.');
+  if (p.diesel_monto > 0 && !mDiesel) return showTmpError('mError', 'Indica con qué se pagó el diésel.');
+  if ((mDiesel === 'efectivo' || mDiesel === 'tarjeta' || mDiesel === 'recurso_prs') && !(p.diesel_monto > 0)) return showTmpError('mError', 'Escribe el monto del diésel.');
+  if (mDiesel === 'efectivo') {
     const caja = misCajasTodas().find(c => c.unidad_negocio === 'Constructora EOMA');
-    if (!caja) return showTmpError('mError', 'No tienes caja para registrar el diésel.');
+    if (!caja) return showTmpError('mError', 'No tienes caja EOMA para registrar el diésel.');
     p.caja_id = caja.caja_id;
   }
   const b = document.getElementById('mBtn'); b.disabled = true; b.textContent = 'Guardando...';
@@ -943,8 +1110,57 @@ function fmt(n) { return Number(n).toLocaleString('es-MX', { minimumFractionDigi
 function hoyISO() { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
+// ── RECUPERAR / CREAR CONTRASEÑA ──
+async function olvideContrasena() {
+  const email = document.getElementById('loginEmail').value.trim();
+  if (!email) return showLogin('Escribe tu correo arriba y vuelve a tocar "¿Olvidaste tu contraseña?".');
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/recover?redirect_to=${encodeURIComponent(location.origin + location.pathname)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY }, body: JSON.stringify({ email }) });
+    if (!r.ok) throw new Error();
+    const el = document.getElementById('loginError');
+    el.style.cssText = 'background:#e6f4ea;border-color:#b7dfc3;color:#2d6a4f';
+    el.textContent = `Te mandamos un correo a ${email}. Ábrelo desde este celular y toca el enlace para poner tu contraseña. Revisa también "No deseado".`;
+    el.classList.add('visible');
+  } catch (e) { showLogin('No se pudo enviar el correo. Intenta en un minuto.'); }
+}
+function leerRecuperacion() {
+  if (!location.hash.includes('access_token')) return null;
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('type') !== 'recovery' && h.get('type') !== 'invite' && h.get('type') !== 'signup') return null;
+  return { access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: Number(h.get('expires_in') || 3600) };
+}
+document.getElementById('nuevaPassForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const p1 = document.getElementById('nuevaPass1').value, p2 = document.getElementById('nuevaPass2').value;
+  const err = document.getElementById('nuevaPassError');
+  if (p1.length < 8) { err.textContent = 'Mínimo 8 caracteres.'; err.classList.add('visible'); return; }
+  if (p1 !== p2) { err.textContent = 'Las contraseñas no coinciden.'; err.classList.add('visible'); return; }
+  const rec = leerRecuperacion();
+  const btn = document.getElementById('nuevaPassBtn'); btn.disabled = true;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${rec.access_token}` }, body: JSON.stringify({ password: p1 }) });
+    const u = await r.json();
+    if (!r.ok) throw new Error(u.msg || u.error_description || 'Error');
+    guardar({ access_token: rec.access_token, refresh_token: rec.refresh_token, expires_in: rec.expires_in, user: u }, u.email);
+    history.replaceState(null, '', location.pathname);
+    document.getElementById('nuevaPassForm').classList.add('hidden');
+    document.getElementById('loginForm').classList.remove('hidden');
+    await iniciarApp();
+  } catch (e2) { err.textContent = 'El enlace ya venció. Pide otro correo.'; err.classList.add('visible'); btn.disabled = false; }
+});
+
 // ── INIT ──
-(async () => { if (await ensureSession()) await iniciarApp(); else showLogin(); })();
+(async () => {
+  if (leerRecuperacion()) {
+    document.getElementById('loginForm').classList.add('hidden');
+    document.getElementById('nuevaPassForm').classList.remove('hidden');
+    document.querySelector('.user-select-sub').textContent = 'Crea tu contraseña';
+    return;
+  }
+  if (await ensureSession()) await iniciarApp(); else showLogin();
+})();
 </script>
 </body>
 </html>
