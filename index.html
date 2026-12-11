@@ -373,6 +373,9 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           <div id="rLlegan"></div></div>
         <div class="field-group" id="rSalenGroup"><div class="label">Se retiró de aquí</div><div id="rSalen"></div>
           <div class="label" style="margin-top:8px">Lo retirado se fue a</div><select id="rDestino"></select></div>
+        <div class="field-group" id="rUsoGroup"><div class="label">Horas de uso de maquinaria con motor</div>
+          <div style="font-size:11px;color:var(--text-secondary);margin-bottom:6px">Solo revolvedoras, bailarinas, vibrador, generador. Déjalo vacío si no se usó.</div>
+          <div id="rUso"></div></div>
 
         <div class="field-group"><div class="label">Notas (opcional)</div><input type="text" id="rNotas" placeholder="Avance, pendientes, algo que Jorge deba saber"></div>
         <div class="error-msg" id="rError"></div>
@@ -382,6 +385,8 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
         <div id="rHistorial"><div class="saldo-loading">Cargando...</div></div>
         <div class="saldo-section-title">¿Dónde está cada herramienta?</div>
         <div id="rUbicaciones"></div>
+        <div class="saldo-section-title">Mantenimiento de maquinaria</div>
+        <div id="rMant"><div class="saldo-loading">Cargando...</div></div>
       </div>
     </div>
 
@@ -1007,7 +1012,7 @@ async function guardarReparto() {
 }
 
 // ── RECURSOS PRS (personal + herramienta por obra) ──
-let rListo = false, ACTIVOS = [], UBICS = [], CUADRILLAS = [], rDesglose = {}, rSel = {}, rLlegan = new Set(), rSalen = new Set();
+let rUso = {}, rListo = false, ACTIVOS = [], UBICS = [], CUADRILLAS = [], rDesglose = {}, rSel = {}, rLlegan = new Set(), rSalen = new Set();
 async function rInit() {
   if (!rListo) {
     try {
@@ -1023,14 +1028,14 @@ async function rInit() {
 function rReset() {
   document.getElementById('rFecha').value = hoyISO();
   ['rBuscarPer', 'rBuscarAct', 'rNotas'].forEach(id => document.getElementById(id).value = '');
-  rSel = {}; rDesglose = {}; rLlegan = new Set(); rSalen = new Set();
+  rSel = {}; rDesglose = {}; rUso = {}; rLlegan = new Set(); rSalen = new Set();
   const obras = proyectosCache.filter(p => !p.fijo && p.unidad_negocio !== 'Constructora EOMA');
   const sel = document.getElementById('rObra'), prev = sel.value;
   sel.innerHTML = '<option value="">Selecciona...</option>' +
     '<optgroup label="Obras">' + obras.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('') + '</optgroup>' +
     '<optgroup label="Bodegas y taller">' + UBICS.map(u => `<option value="${u.codigo}">${esc(u.nombre)}</option>`).join('') + '</optgroup>';
   if (obras.some(o => o.codigo === prev) || UBICS.some(u => u.codigo === prev)) sel.value = prev;
-  rRenderPersonal(); rRenderActivos(); rUbicaciones();
+  rRenderPersonal(); rRenderActivos(); rUbicaciones(); rMantenimiento();
   const b = document.getElementById('rBtn'); b.disabled = false; b.textContent = '✓ Guardar reporte del día';
 }
 function rHorarioGeneral() {
@@ -1108,10 +1113,51 @@ function rRenderActivos() {
   const dests = UBICS.filter(u => u.codigo !== obra);
   dsel.innerHTML = dests.map(u => `<option value="${u.codigo}">${esc(u.nombre)}</option>`).join('');
   if (dests.some(u => u.codigo === dprev)) dsel.value = dprev;
+  rRenderUso();
   document.getElementById('rSalen').innerHTML = aqui.map(a => `
     <label class="viaje-row" style="display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:13px;cursor:pointer">
       <input type="checkbox" ${rSalen.has(a.codigo) ? 'checked' : ''} onchange="rSalen.has('${a.codigo}') ? rSalen.delete('${a.codigo}') : rSalen.add('${a.codigo}')" style="width:18px;height:18px">
       <span>${esc(a.descripcion)}<br><span style="font-size:11px;color:var(--text-secondary)">${a.codigo} · aquí desde ${a.desde || '—'}</span></span></label>`).join('');
+}
+function rRenderUso() {
+  const obra = document.getElementById('rObra').value;
+  const maqs = ACTIVOS.filter(a => a.categoria === 'MQ' && (a.ubicacion === obra || rLlegan.has(a.codigo)));
+  document.getElementById('rUsoGroup').classList.toggle('hidden', !obra || !maqs.length);
+  document.getElementById('rUso').innerHTML = maqs.map(a => `
+    <div class="viaje-row" style="display:flex;align-items:center;gap:10px;padding:8px 10px">
+      <span style="flex:1;font-size:13px">${esc(a.descripcion.split(',')[0])}<br><span style="font-size:11px;color:var(--text-secondary)">${a.codigo}</span></span>
+      <input type="number" min="0" max="24" step="0.5" placeholder="Horas" style="width:90px" value="${rUso[a.codigo] || ''}" oninput="rUso['${a.codigo}'] = this.value">
+    </div>`).join('');
+}
+async function rMantenimiento() {
+  const cont = document.getElementById('rMant');
+  try {
+    const m = await api('v_mantenimiento_maquinaria?select=*&order=codigo.asc');
+    if (!m.length) { cont.innerHTML = '<div class="saldo-loading">Sin maquinaria registrada.</div>'; return; }
+    const col = { vencido: '#c0392b', proximo: '#b7791f', ok: 'var(--green)' }, txt = { vencido: 'Toca mantenimiento', proximo: 'Próximo', ok: 'Al corriente' };
+    m.sort((a, b) => ['vencido', 'proximo', 'ok'].indexOf(a.estado) - ['vencido', 'proximo', 'ok'].indexOf(b.estado));
+    cont.innerHTML = m.map(x => `<div class="rep-item">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.descripcion.split(',')[0])}</b>
+        <span style="font-size:11px;font-weight:600;color:${col[x.estado]}">${txt[x.estado]}</span></div>
+      <div class="rep-meta">${x.codigo} · ${Number(x.horas_desde_mant)} de ${Number(x.intervalo_horas)} h desde el último servicio${x.ultimo_mantenimiento ? ' (' + x.ultimo_mantenimiento + ')' : ''} · ${Number(x.horas_totales)} h en total</div>
+      <div id="mant_${x.codigo}"><button class="link-btn" onclick="rMantForm('${x.codigo}')">+ Registrar mantenimiento hecho</button></div>
+    </div>`).join('');
+  } catch (e) { cont.innerHTML = '<div class="saldo-loading">No se pudo cargar.</div>'; }
+}
+function rMantForm(cod) {
+  document.getElementById('mant_' + cod).innerHTML = `<div class="viaje-grid">
+    <select id="mt_${cod}"><option>Preventivo</option><option>Correctivo</option></select>
+    <input type="date" id="mf_${cod}" value="${hoyISO()}"></div>
+    <input type="text" id="md_${cod}" placeholder="Qué se hizo (cambio de aceite, bujía...)" style="margin-top:6px">
+    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn-primary" style="margin-top:0" onclick="rMantGuardar('${cod}')">Guardar</button>
+    <button class="btn-secondary" style="margin-top:0" onclick="rMantenimiento()">Cancelar</button></div>`;
+}
+async function rMantGuardar(cod) {
+  try {
+    await api('mantenimientos_activos', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+      body: JSON.stringify({ activo_codigo: cod, fecha: document.getElementById('mf_' + cod).value || hoyISO(), tipo: document.getElementById('mt_' + cod).value, descripcion: document.getElementById('md_' + cod).value.trim() || null }) });
+    rMantenimiento();
+  } catch (e) { document.getElementById('mant_' + cod).insertAdjacentHTML('beforeend', '<div style="color:#c0392b;font-size:12px">No se pudo guardar.</div>'); }
 }
 function rUbicaciones() {
   const porUbic = {};
@@ -1126,8 +1172,10 @@ async function rRegistrar() {
   if (!obra) return showTmpError('rError', 'Elige la obra.');
   const personal = Object.values(rSel).map(({ rh_codigo, hora_inicio, hora_fin }) => ({ rh_codigo, hora_inicio, hora_fin }));
   if (personal.some(x => !x.hora_inicio || !x.hora_fin || x.hora_fin <= x.hora_inicio)) return showTmpError('rError', 'Revisa los horarios: la hora de salida debe ser después de la de entrada.');
-  if (!personal.length && !rLlegan.size && !rSalen.size) return showTmpError('rError', 'Marca al menos una persona o una herramienta.');
-  const p = { fecha: document.getElementById('rFecha').value || hoyISO(), codigo_obra: obra, personal, llegan: [...rLlegan], salen: [...rSalen], destino_salida: document.getElementById('rDestino').value, notas: document.getElementById('rNotas').value.trim() };
+  const uso = Object.entries(rUso).filter(([, h]) => Number(h) > 0).map(([activo_codigo, h]) => ({ activo_codigo, horas: Number(h) }));
+  if (uso.some(u => u.horas > 24)) return showTmpError('rError', 'Las horas de una máquina no pueden ser más de 24.');
+  if (!personal.length && !rLlegan.size && !rSalen.size && !uso.length) return showTmpError('rError', 'Marca al menos una persona, una herramienta o horas de maquinaria.');
+  const p = { fecha: document.getElementById('rFecha').value || hoyISO(), codigo_obra: obra, personal, llegan: [...rLlegan], salen: [...rSalen], destino_salida: document.getElementById('rDestino').value, uso, notas: document.getElementById('rNotas').value.trim() };
   const b = document.getElementById('rBtn'); b.disabled = true; b.textContent = 'Guardando...';
   try {
     await api('rpc/registrar_reporte_recursos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p }) });
