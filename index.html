@@ -259,6 +259,13 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           <select id="obra" onchange="updateProgress()">
             <option value="">Selecciona...</option>
           </select>
+          <div id="nuevoClienteEoma" class="hidden">
+            <button type="button" class="btn-secondary" onclick="toggleNuevoCliente()">＋ Agregar cliente de EOMA</button>
+            <div id="nuevoClienteForm" class="hidden" style="margin-top:8px">
+              <input type="text" id="nuevoClienteNombre" placeholder="Nombre del cliente" autocomplete="off" style="margin-bottom:8px;">
+              <button type="button" class="btn-primary" style="margin-top:0" onclick="guardarClienteEoma()">Guardar cliente</button>
+            </div>
+          </div>
         </div>
 
         <div class="field-group" id="capturaGroup">
@@ -619,16 +626,18 @@ function esEoma() { return UNIDAD === 'Constructora EOMA'; }
 async function cargarProyectos() {
   const selectEl = document.getElementById('obra');
   selectEl.innerHTML = '<option value="">Cargando...</option>';
-  let sol = [], fijos = [];
+  let sol = [], fijos = [], eoma = [];
   try { sol = await api('v_proyectos_gastos?select=codigo,nombre,unidad_negocio&order=codigo.asc'); } catch (e) {}
   try { fijos = await api('proyectos_fijos?select=codigo,nombre&activo=eq.true&order=codigo.asc'); } catch (e) {}
-  proyectosCache = [...fijos.map(f => Object.assign({ fijo: true }, f)), ...sol];
+  if (tieneMaquinaria()) { try { eoma = await api('clientes_eoma?select=codigo,nombre&activo=eq.true&order=nombre.asc'); } catch (e) {} }
+  proyectosCache = [...fijos.map(f => Object.assign({ fijo: true }, f)), ...sol, ...eoma.map(c => Object.assign({ eoma: true }, c))];
   renderProyectoOptions(proyectosFiltrados());
 }
 function proyectosFiltrados() {
   const q = document.getElementById('obraSearch').value.trim().toLowerCase();
   let lista = proyectosCache;
-  lista = lista.filter(p => p.fijo || !p.unidad_negocio || (esEoma() ? p.unidad_negocio === 'Constructora EOMA' : p.unidad_negocio !== 'Constructora EOMA'));
+  // En EOMA solo salen los clientes de EOMA (retro y camión); en PRS nunca salen.
+  lista = esEoma() ? lista.filter(p => p.eoma) : lista.filter(p => !p.eoma && (p.fijo || !p.unidad_negocio || p.unidad_negocio !== 'Constructora EOMA'));
   if (q) lista = lista.filter(p => p.codigo.toLowerCase().includes(q) || (p.nombre || '').toLowerCase().includes(q));
   return lista;
 }
@@ -636,11 +645,37 @@ function renderProyectoOptions(lista) {
   const sel = document.getElementById('obra');
   const prev = sel.value;
   sel.innerHTML = `<option value="">${esEoma() ? 'Sin obra (gasto general EOMA)' : 'Selecciona...'}</option>` +
-    lista.map(p => `<option value="${p.codigo}">${p.codigo} — ${p.nombre || ''}</option>`).join('');
+    lista.map(p => `<option value="${p.codigo}">${p.eoma ? (p.nombre || p.codigo) : p.codigo + ' — ' + (p.nombre || '')}</option>`).join('');
+  document.getElementById('nuevoClienteEoma').classList.toggle('hidden', !(esEoma() && tieneMaquinaria()));
+  if (!esEoma()) document.getElementById('nuevoClienteForm').classList.add('hidden');
   if (lista.some(p => p.codigo === prev)) sel.value = prev;
   updateProgress();
 }
 function filterProyectos() { renderProyectoOptions(proyectosFiltrados()); }
+function toggleNuevoCliente() {
+  const f = document.getElementById('nuevoClienteForm');
+  f.classList.toggle('hidden');
+  if (!f.classList.contains('hidden')) document.getElementById('nuevoClienteNombre').focus();
+}
+async function guardarClienteEoma() {
+  const inp = document.getElementById('nuevoClienteNombre');
+  const nombre = inp.value.trim().replace(/\s+/g, ' ');
+  if (!nombre) return showError('Escribe el nombre del cliente.');
+  const slug = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const codigo = 'EOMA-' + slug;
+  if (!proyectosCache.some(p => p.codigo === codigo)) {
+    try {
+      await api('clientes_eoma', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ codigo, nombre }) });
+      proyectosCache.push({ eoma: true, codigo, nombre });
+    } catch (e) { return showError('No se pudo guardar el cliente. Intenta de nuevo.'); }
+  }
+  inp.value = '';
+  document.getElementById('nuevoClienteForm').classList.add('hidden');
+  document.getElementById('obraSearch').value = '';
+  renderProyectoOptions(proyectosFiltrados());
+  document.getElementById('obra').value = codigo;
+  updateProgress();
+}
 
 // ── TABS ──
 function showMainTab(tab) {
