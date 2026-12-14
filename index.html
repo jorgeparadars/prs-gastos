@@ -658,7 +658,7 @@ async function cargarProyectos() {
   const selectEl = document.getElementById('obra');
   selectEl.innerHTML = '<option value="">Cargando...</option>';
   let sol = [], fijos = [], eoma = [];
-  try { sol = await api('v_proyectos_gastos?select=codigo,nombre,unidad_negocio&order=codigo.asc'); } catch (e) {}
+  try { sol = await api('v_proyectos_gastos?select=codigo,nombre,unidad_negocio,resumen_corto&order=codigo.asc'); } catch (e) {}
   try { fijos = await api('proyectos_fijos?select=codigo,nombre&activo=eq.true&order=codigo.asc'); } catch (e) {}
   if (tieneMaquinaria()) { try { eoma = await api('clientes_eoma?select=codigo,nombre,tarifa_hora&activo=eq.true&order=nombre.asc'); } catch (e) {} }
   proyectosCache = [...fijos.map(f => Object.assign({ fijo: true }, f)), ...sol, ...eoma.map(c => Object.assign({ eoma: true }, c))];
@@ -669,14 +669,22 @@ function proyectosFiltrados() {
   let lista = proyectosCache;
   // En EOMA solo salen los clientes de EOMA (retro y camión); en PRS nunca salen.
   lista = esEoma() ? lista.filter(p => p.eoma) : lista.filter(p => !p.eoma && (p.fijo || !p.unidad_negocio || p.unidad_negocio !== 'Constructora EOMA'));
-  if (q) lista = lista.filter(p => p.codigo.toLowerCase().includes(q) || (p.nombre || '').toLowerCase().includes(q));
+  if (q) lista = lista.filter(p => p.codigo.toLowerCase().includes(q) || (p.nombre || '').toLowerCase().includes(q) || (p.resumen_corto || '').toLowerCase().includes(q));
   return lista;
+}
+// Descripción corta del reporte (resumen_corto) junto al número; si no hay, el nombre del cliente
+function descProyecto(p) { return (p && (p.resumen_corto || (p.eoma ? '' : p.nombre))) || ''; }
+function etiquetaObra(p) { return p.eoma ? (p.nombre || p.codigo) : p.codigo + (descProyecto(p) ? ' — ' + descProyecto(p) : ''); }
+function etiquetaCodigo(cod) {
+  if (!cod) return '';
+  const d = descProyecto(proyectosCache.find(x => x.codigo === cod));
+  return d ? `${cod} · ${d}` : cod;
 }
 function renderProyectoOptions(lista) {
   const sel = document.getElementById('obra');
   const prev = sel.value;
   sel.innerHTML = `<option value="">${esEoma() ? 'Sin obra (gasto general EOMA)' : 'Selecciona...'}</option>` +
-    lista.map(p => `<option value="${p.codigo}">${p.eoma ? (p.nombre || p.codigo) : p.codigo + ' — ' + (p.nombre || '')}</option>`).join('');
+    lista.map(p => `<option value="${p.codigo}">${esc(etiquetaObra(p))}</option>`).join('');
   document.getElementById('nuevoClienteEoma').classList.toggle('hidden', !(esEoma() && tieneMaquinaria()));
   if (!esEoma()) document.getElementById('nuevoClienteForm').classList.add('hidden');
   if (lista.some(p => p.codigo === prev)) sel.value = prev;
@@ -784,7 +792,7 @@ async function cargarSaldos() {
               <div class="historial-dot ${ing ? 'entrega' : 'gasto'}"></div>
               <div>
                 <div class="historial-desc">${esc(desc)}${m.con_factura ? '<span class="badge-factura">factura</span>' : ''}</div>
-                <div class="historial-meta">${m.fecha} · ${nombreCaja(m.caja_id)}${m.codigo ? ' · ' + esc(m.codigo) : ''}</div>
+                <div class="historial-meta">${m.fecha} · ${nombreCaja(m.caja_id)}${m.codigo ? ' · ' + esc(etiquetaCodigo(m.codigo)) : ''}</div>
               </div>
             </div>
             <div class="historial-monto ${ing ? 'entrega' : 'gasto'}">${ing ? '+' : '-'}$${fmt(m.monto)}</div>
@@ -792,14 +800,15 @@ async function cargarSaldos() {
       });
     }
     try {
-      const tj = await api(`gastos_tarjeta?select=fecha,monto,proveedor,concepto,codigo,responsable,con_factura,conciliado,tarjetas_pago(nombre)&unidad_negocio=eq.${encodeURIComponent(UNIDAD)}&order=fecha.desc,created_at.desc&limit=15`);
+      const tj = await api(`gastos_tarjeta?select=fecha,monto,proveedor,concepto,codigo,responsable,con_factura,conciliado,origen,tarjetas_pago(nombre)&unidad_negocio=eq.${encodeURIComponent(UNIDAD)}&order=fecha.desc,created_at.desc&limit=15`);
       if (tj.length) {
-        html += `<div class="saldo-section-title">Pagado con tarjeta</div>`;
+        html += `<div class="saldo-section-title">Pagado con tarjeta o por Jorge</div>`;
         tj.forEach(t => {
+          const pj = t.origen === 'pagado_por_jorge';
           html += `<div class="historial-item"><div class="historial-left"><div class="historial-dot" style="background:#7a7a7a"></div><div>
-            <div class="historial-desc">${esc([t.proveedor, t.concepto].filter(Boolean).join(' — ') || 'Gasto con tarjeta')}${t.con_factura ? '<span class="badge-factura">factura</span>' : ''}</div>
-            <div class="historial-meta">${t.fecha}${t.tarjetas_pago ? ' · ' + esc(t.tarjetas_pago.nombre) : ''}${PERFIL.es_admin ? ' · ' + t.responsable : ''}${t.codigo ? ' · ' + esc(t.codigo) : ''}${t.conciliado ? ' · ✓ banco' : ''}</div></div></div>
-            <div class="historial-monto" style="color:#555">💳 $${fmt(t.monto)}</div></div>`;
+            <div class="historial-desc">${esc([t.proveedor, t.concepto].filter(Boolean).join(' — ') || (pj ? 'Gasto pagado por Jorge' : 'Gasto con tarjeta'))}${t.con_factura ? '<span class="badge-factura">factura</span>' : ''}</div>
+            <div class="historial-meta">${t.fecha}${pj ? ' · Pagó Jorge' : t.tarjetas_pago ? ' · ' + esc(t.tarjetas_pago.nombre) : ''}${PERFIL.es_admin ? ' · ' + t.responsable : ''}${t.codigo ? ' · ' + esc(etiquetaCodigo(t.codigo)) : ''}${pj ? (t.conciliado ? ' · ✓ confirmado' : ' · por confirmar') : (t.conciliado ? ' · ✓ banco' : '')}</div></div></div>
+            <div class="historial-monto" style="color:#555">${pj ? '🏦' : '💳'} $${fmt(t.monto)}</div></div>`;
         });
       }
     } catch (e) {}
@@ -870,8 +879,10 @@ function elegirMetodo(m) {
   const cont = document.getElementById('metodoChips');
   cont.innerHTML = `<button class="caja-chip ${m === 'efectivo' ? 'active' : ''}" onclick="elegirMetodo('efectivo')">💵 Efectivo</button>` +
     TARJETAS.map(t => `<button class="caja-chip ${m === t.id ? 'active' : ''}" onclick="elegirMetodo('${t.id}')">💳 ${esc(t.nombre)}${t.responsable && t.responsable !== PERFIL.iniciales ? ' (' + (NOMBRES_CORTOS[t.responsable] || t.responsable) + ')' : ''}</button>`).join('') +
+    (puedePagaJorge() ? `<button class="caja-chip ${m === 'jorge' ? 'active' : ''}" onclick="elegirMetodo('jorge')">🏦 Pagó Jorge (por confirmar)</button>` : '') +
     (UNIDAD === 'PRS Construcciones' ? `<button class="caja-chip ${m === 'bidones' ? 'active' : ''}" onclick="elegirMetodo('bidones')">⛽ Bidones con QR</button>` : '');
   if (m === 'bidones' && UNIDAD !== 'PRS Construcciones') return elegirMetodo('efectivo');
+  if (m === 'jorge' && !puedePagaJorge()) return elegirMetodo('efectivo');
   const bid = m === 'bidones';
   ['capturaGroup', 'camposGasto'].forEach(id => document.getElementById(id).classList.toggle('hidden', bid));
   document.getElementById('bidonesGroup').classList.toggle('hidden', !bid);
@@ -879,11 +890,15 @@ function elegirMetodo(m) {
   document.getElementById('btnRegistrar').innerHTML = bid ? '✓ Registrar carga de bidones' : '✓ Registrar gasto';
   const tj = TARJETAS.find(t => t.id === m);
   const nota = document.getElementById('tarjetaNota');
-  nota.classList.toggle('hidden', !tj);
+  const pj = m === 'jorge';
+  nota.classList.toggle('hidden', !(tj || pj));
+  if (pj) nota.textContent = 'Úsalo cuando Jorge pagó el efectivo directamente (por ejemplo, depósito al proveedor). No descuenta de tu caja. Queda por confirmar y Jorge lo revisa en su corte.';
   if (tj) nota.textContent = 'No descuenta de tu caja. Jorge lo verá en el banco ya con su obra.' + (tj.unidad_negocio !== UNIDAD ? ` Ojo: es tarjeta de ${tj.unidad_negocio === 'Constructora EOMA' ? 'EOMA' : 'PRS'} pagando un gasto de ${UNIDAD === 'Constructora EOMA' ? 'EOMA' : 'PRS'}. Queda anotado que ${UNIDAD === 'Constructora EOMA' ? 'EOMA' : 'PRS'} se lo tiene que reponer a ${tj.unidad_negocio === 'Constructora EOMA' ? 'EOMA' : 'PRS'}.` : '');
   renderCajaChips();
-  if (tj || bid) document.getElementById('cajaGroup').classList.add('hidden');
+  if (tj || bid || pj) document.getElementById('cajaGroup').classList.add('hidden');
 }
+// Solo los usuarios con el módulo 'paga_jorge' (hoy Itzel) ven la opción de gasto pagado por Jorge
+function puedePagaJorge() { return !PERFIL.es_admin && Array.isArray(PERFIL.modulos) && PERFIL.modulos.includes('paga_jorge'); }
 function toggleFactura() { conFactura = !conFactura; document.getElementById('switchFactura').classList.toggle('on', conFactura); }
 function updateProgress() {
   const okObra = document.getElementById('obra').value || esEoma();
@@ -987,11 +1002,13 @@ async function registrarGastoTarjeta(codigo, monto) {
     categoria: document.getElementById('fCategoria').value,
     codigo: codigo || null, unidad_negocio: UNIDAD, responsable: PERFIL.iniciales, con_factura: conFactura, tarjeta_id: metodoPago
   };
+  const pagoJorge = metodoPago === 'jorge';
+  if (pagoJorge) { rec.tarjeta_id = null; rec.origen = 'pagado_por_jorge'; }
   const btn = document.getElementById('btnRegistrar');
   btn.disabled = true; btn.textContent = 'Registrando...';
   try {
     await api('gastos_tarjeta', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(rec) });
-    mostrarExito(Object.assign({ tarjeta: (TARJETAS.find(t => t.id === metodoPago) || {}).nombre || 'Tarjeta' }, rec));
+    mostrarExito(Object.assign(pagoJorge ? { pagoJorge: true } : { tarjeta: (TARJETAS.find(t => t.id === metodoPago) || {}).nombre || 'Tarjeta' }, rec));
   } catch (e) {
     showError('Error al guardar. Intenta de nuevo.');
     btn.disabled = false; btn.innerHTML = '✓ Registrar gasto';
@@ -1024,10 +1041,10 @@ function mostrarExito(r) {
   document.getElementById('screenForm').classList.add('hidden');
   document.getElementById('screenSuccess').classList.remove('hidden');
   document.getElementById('statusFill').style.width = '100%';
-  document.getElementById('successDetail').textContent = r.tarjeta ? `Pagado con tarjeta ${r.tarjeta} · ${UNIDAD}` : `${cajaSel.nombre} · saldo restante $${fmt(cajaSel.saldo)}`;
+  document.getElementById('successDetail').textContent = r.pagoJorge ? 'Registrado como pagado por Jorge · queda por confirmar' : r.tarjeta ? `Pagado con tarjeta ${r.tarjeta} · ${UNIDAD}` : `${cajaSel.nombre} · saldo restante $${fmt(cajaSel.saldo)}`;
   document.getElementById('successCard').innerHTML = [
-    ['Obra', r.codigo || 'General EOMA'], ['Monto', '$' + fmt(r.monto)], ['Proveedor', r.proveedor || '—'],
-    ['Concepto', r.concepto || '—'], ['Categoría', r.categoria], ['Pago', r.tarjeta ? 'Tarjeta ' + r.tarjeta : 'Efectivo'], ['Factura', r.con_factura ? 'Sí' : 'No'], ['Fecha', r.fecha]
+    ['Obra', etiquetaCodigo(r.codigo) || 'General EOMA'], ['Monto', '$' + fmt(r.monto)], ['Proveedor', r.proveedor || '—'],
+    ['Concepto', r.concepto || '—'], ['Categoría', r.categoria], ['Pago', r.pagoJorge ? 'Pagó Jorge (por confirmar)' : r.tarjeta ? 'Tarjeta ' + r.tarjeta : 'Efectivo'], ['Factura', r.con_factura ? 'Sí' : 'No'], ['Fecha', r.fecha]
   ].map(([l, v]) => `<div class="success-card-row"><span class="success-card-label">${l}</span><span class="success-card-val">${esc(String(v))}</span></div>`).join('');
 }
 function nuevoGasto() {
@@ -1103,7 +1120,7 @@ function rReset() {
   const obras = proyectosCache.filter(p => !p.fijo && p.unidad_negocio !== 'Constructora EOMA');
   const sel = document.getElementById('rObra'), prev = sel.value;
   sel.innerHTML = '<option value="">Selecciona...</option>' +
-    '<optgroup label="Obras">' + obras.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('') + '</optgroup>' +
+    '<optgroup label="Obras">' + obras.map(p => `<option value="${p.codigo}">${esc(etiquetaObra(p))}</option>`).join('') + '</optgroup>' +
     '<optgroup label="Bodegas y taller">' + UBICS.map(u => `<option value="${u.codigo}">${esc(u.nombre)}</option>`).join('') + '</optgroup>';
   if (obras.some(o => o.codigo === prev) || UBICS.some(u => u.codigo === prev)) sel.value = prev;
   rRenderPersonal(); rRenderActivos(); rUbicaciones();
