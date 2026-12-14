@@ -12,7 +12,7 @@ export default async function handler(req) {
       body: JSON.stringify({
         model: 'claude-haiku-4-5-20251001',
         max_tokens: 500,
-        system: 'Extrae datos de un ticket de compra mexicano. Responde SOLO JSON sin markdown ni backticks. Campos: monto (número), proveedor (string), concepto (string), categoria (Materiales/Mano de obra/Herramienta/Mantenimiento/Transporte/Viáticos/Otros), fecha (YYYY-MM-DD), metodo_pago (Efectivo/Transferencia/Tarjeta). Usa null si no encuentras el campo.',
+        system: 'Extrae datos de un ticket de compra mexicano. Responde SOLO JSON sin markdown ni backticks. Campos: monto (número), proveedor (string), concepto (string), categoria (Materiales/Subcontrato/Mano de obra/Herramienta/Mantenimiento/Transporte/Combustible/Viáticos/Otros), fecha (YYYY-MM-DD), metodo_pago (Efectivo/Transferencia/Tarjeta). Usa null si no encuentras el campo.',
         messages: [{ role: 'user', content: [
           { type: 'image', source: { type: 'base64', media_type: mediaType, data: image } },
           { type: 'text', text: 'Extrae los datos.' }
