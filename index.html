@@ -657,18 +657,22 @@ function toggleNuevoCliente() {
   f.classList.toggle('hidden');
   if (!f.classList.contains('hidden')) document.getElementById('nuevoClienteNombre').focus();
 }
+async function asegurarClienteEoma(nombreCrudo) {
+  const nombre = nombreCrudo.trim().replace(/\s+/g, ' ');
+  const slug = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const codigo = 'EOMA-' + slug;
+  if (!proyectosCache.some(p => p.codigo === codigo)) {
+    await api('clientes_eoma', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ codigo, nombre }) });
+    proyectosCache.push({ eoma: true, codigo, nombre });
+  }
+  return { codigo, nombre: (proyectosCache.find(p => p.codigo === codigo) || {}).nombre || nombre };
+}
 async function guardarClienteEoma() {
   const inp = document.getElementById('nuevoClienteNombre');
   const nombre = inp.value.trim().replace(/\s+/g, ' ');
   if (!nombre) return showError('Escribe el nombre del cliente.');
-  const slug = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const codigo = 'EOMA-' + slug;
-  if (!proyectosCache.some(p => p.codigo === codigo)) {
-    try {
-      await api('clientes_eoma', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ codigo, nombre }) });
-      proyectosCache.push({ eoma: true, codigo, nombre });
-    } catch (e) { return showError('No se pudo guardar el cliente. Intenta de nuevo.'); }
-  }
+  let codigo;
+  try { codigo = (await asegurarClienteEoma(nombre)).codigo; } catch (e) { return showError('No se pudo guardar el cliente. Intenta de nuevo.'); }
   inp.value = '';
   document.getElementById('nuevoClienteForm').classList.add('hidden');
   document.getElementById('obraSearch').value = '';
@@ -1238,13 +1242,9 @@ async function mInit() {
 function mRenderObras() {
   const prev = document.getElementById('mObra').value;
   const clientes = proyectosCache.filter(p => p.eoma);
-  const obras = proyectosCache.filter(p => !p.fijo && !p.eoma);
-  const eoma = obras.filter(p => p.unidad_negocio === 'Constructora EOMA'), otras = obras.filter(p => p.unidad_negocio !== 'Constructora EOMA');
-  document.getElementById('mObra').innerHTML = '<option value="">Selecciona...</option>' +
-    (clientes.length ? '<optgroup label="Clientes EOMA">' + clientes.map(p => `<option value="${p.codigo}">${esc(p.nombre || p.codigo)}</option>`).join('') + '</optgroup>' : '') +
-    (eoma.length ? '<optgroup label="Trabajos EOMA">' + eoma.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('') + '</optgroup>' : '') +
-    (otras.length ? '<optgroup label="Obras PRS">' + otras.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('') + '</optgroup>' : '') +
-    '<option value="__otro">Otro cliente (escribir nombre)</option>';
+  document.getElementById('mObra').innerHTML = '<option value="">Selecciona el cliente...</option>' +
+    clientes.map(p => `<option value="${p.codigo}">${esc(p.nombre || p.codigo)}</option>`).join('') +
+    '<option value="__otro">＋ Agregar cliente nuevo (escribir nombre)</option>';
   if (prev && [...document.getElementById('mObra').options].some(o => o.value === prev)) document.getElementById('mObra').value = prev;
 }
 function mReset() {
@@ -1313,8 +1313,12 @@ async function mRegistrar() {
   if (mEstado === 'trabajo') {
     const obra = document.getElementById('mObra').value;
     if (!obra) return showTmpError('mError', 'Elige la obra o cliente.');
-    if (obra === '__otro') { p.cliente = document.getElementById('mCliente').value.trim(); if (!p.cliente) return showTmpError('mError', 'Escribe el nombre del cliente.'); }
-    else p.codigo_obra = obra;
+    if (obra === '__otro') {
+      const nuevo = document.getElementById('mCliente').value.trim();
+      if (!nuevo) return showTmpError('mError', 'Escribe el nombre del cliente.');
+      try { const c = await asegurarClienteEoma(nuevo); p.codigo_obra = c.codigo; p.cliente = c.nombre; }
+      catch (e) { return showTmpError('mError', 'No se pudo guardar el cliente nuevo. Intenta de nuevo.'); }
+    } else { p.codigo_obra = obra; p.cliente = (proyectosCache.find(x => x.codigo === obra) || {}).nombre || null; }
     p.operador_codigo = document.getElementById('mOperador').value;
     if (!p.operador_codigo) return showTmpError('mError', 'Elige quién operó.');
     p.hora_inicio = document.getElementById('mHIni').value; p.hora_fin = document.getElementById('mHFin').value;
