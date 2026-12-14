@@ -1232,8 +1232,20 @@ async function mInit() {
     PERSONAL.sort((a, b) => (OPERADORES_PRIMERO.includes(b.codigo) - OPERADORES_PRIMERO.includes(a.codigo)) || a.nombre.localeCompare(b.nombre));
     mListo = true;
     mReset();
-  }
+  } else { mRenderObras(); }
   mHistorial();
+}
+function mRenderObras() {
+  const prev = document.getElementById('mObra').value;
+  const clientes = proyectosCache.filter(p => p.eoma);
+  const obras = proyectosCache.filter(p => !p.fijo && !p.eoma);
+  const eoma = obras.filter(p => p.unidad_negocio === 'Constructora EOMA'), otras = obras.filter(p => p.unidad_negocio !== 'Constructora EOMA');
+  document.getElementById('mObra').innerHTML = '<option value="">Selecciona...</option>' +
+    (clientes.length ? '<optgroup label="Clientes EOMA">' + clientes.map(p => `<option value="${p.codigo}">${esc(p.nombre || p.codigo)}</option>`).join('') + '</optgroup>' : '') +
+    (eoma.length ? '<optgroup label="Trabajos EOMA">' + eoma.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('') + '</optgroup>' : '') +
+    (otras.length ? '<optgroup label="Obras PRS">' + otras.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('') + '</optgroup>' : '') +
+    '<option value="__otro">Otro cliente (escribir nombre)</option>';
+  if (prev && [...document.getElementById('mObra').options].some(o => o.value === prev)) document.getElementById('mObra').value = prev;
 }
 function mReset() {
   document.getElementById('mFecha').value = hoyISO();
@@ -1241,12 +1253,7 @@ function mReset() {
   ['mCliente', 'mHorasVal', 'mHoroIni', 'mHoroFin', 'mTarifa', 'mDieselL', 'mDieselM', 'mNotas', 'mHIni', 'mHFin'].forEach(id => document.getElementById(id).value = '');
   delete document.getElementById('mHorasVal').dataset.edit;
   document.getElementById('mViajesList').innerHTML = '';
-  const obras = proyectosCache.filter(p => !p.fijo);
-  const eoma = obras.filter(p => p.unidad_negocio === 'Constructora EOMA'), otras = obras.filter(p => p.unidad_negocio !== 'Constructora EOMA');
-  document.getElementById('mObra').innerHTML = '<option value="">Selecciona...</option>' +
-    (eoma.length ? '<optgroup label="EOMA">' + eoma.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('') + '</optgroup>' : '') +
-    (otras.length ? '<optgroup label="Obras PRS">' + otras.map(p => `<option value="${p.codigo}">${p.codigo} — ${esc(p.nombre || '')}</option>`).join('') + '</optgroup>' : '') +
-    '<option value="__otro">Otro cliente (escribir nombre)</option>';
+  mRenderObras();
   document.getElementById('mClienteWrap').classList.add('hidden');
   document.getElementById('mOperador').innerHTML = '<option value="">Selecciona...</option>' + PERSONAL.map(p => `<option value="${p.codigo}">${esc(p.nombre)}</option>`).join('');
   mRenderMaq(); mSetEstado(null);
