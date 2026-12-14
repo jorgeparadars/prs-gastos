@@ -412,13 +412,35 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
 
         <div id="mTrabajo" class="hidden">
           <div class="field-group"><div class="label">Obra / cliente</div>
-            <select id="mObra" onchange="document.getElementById('mClienteWrap').classList.toggle('hidden', this.value !== '__otro')"></select>
+            <select id="mObra" onchange="mObraCambio(this.value)"></select>
             <div id="mClienteWrap" class="hidden" style="margin-top:8px"><input type="text" id="mCliente" placeholder="Nombre del cliente"></div>
+          </div>
+          <div class="field-group"><div class="label">Ubicación del trabajo</div>
+            <input type="text" id="mUbicacion" list="mUbicList" placeholder="Ej. Col. Scally, calle 5 de Mayo" autocomplete="off">
+            <datalist id="mUbicList"></datalist>
           </div>
           <div class="field-group"><div class="label">Operador</div><select id="mOperador"></select></div>
           <div class="field-group"><div class="label">Horario del operador en esta máquina</div>
             <div class="viaje-grid" style="margin-top:0"><input type="time" id="mHIni" onchange="mAutoHoras()"><input type="time" id="mHFin" onchange="mAutoHoras()"></div>
-            <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">De qué hora a qué hora. Si en la mañana estuvo con Luis, aquí va solo la tarde.</div></div>
+            <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">De qué hora a qué hora. Si el mismo día trabajó en otra ubicación, haz otro reporte con su propio horario.</div></div>
+          <div class="field-group"><div class="label">Tiempo que no fue de trabajo</div>
+            <div style="font-size:12px;color:var(--text-secondary);margin:0 0 6px">Comida</div>
+            <div class="caja-chips" id="mComidaChips">
+              <button type="button" class="caja-chip" data-min="0" onclick="mSetComida(0)">Sin comida</button>
+              <button type="button" class="caja-chip" data-min="30" onclick="mSetComida(30)">30 min</button>
+              <button type="button" class="caja-chip" data-min="60" onclick="mSetComida(60)">1 hora</button>
+            </div>
+            <div style="font-size:12px;color:var(--text-secondary);margin:10px 0 6px">Traslado</div>
+            <div class="caja-chips" id="mTrasChips">
+              <button type="button" class="caja-chip" data-min="0" onclick="mSetTras(0)">Ninguno</button>
+              <button type="button" class="caja-chip" data-min="15" onclick="mSetTras(15)">15 min</button>
+              <button type="button" class="caja-chip" data-min="30" onclick="mSetTras(30)">30 min</button>
+              <button type="button" class="caja-chip" data-min="45" onclick="mSetTras(45)">45 min</button>
+              <button type="button" class="caja-chip" data-min="60" onclick="mSetTras(60)">1 hora</button>
+            </div>
+            <input type="number" id="mTrasOtro" min="0" max="600" step="5" placeholder="Otro traslado (minutos)" oninput="mSetTras(Number(this.value) || 0, true)" style="margin-top:8px">
+            <div id="mResumenHoras" style="font-size:12px;color:var(--text-secondary);margin-top:8px"></div>
+          </div>
 
           <div id="mHoras" class="hidden">
             <div class="field-group"><div class="label">Horas trabajadas</div><input type="number" id="mHorasVal" step="0.5" min="0" max="24" placeholder="Se calcula del horario" oninput="this.dataset.edit=1"></div>
@@ -1226,6 +1248,7 @@ async function rHistorial() {
 let MAQS = [], PERSONAL = [], mMaq = null, mEstado = null, mDiesel = null, mListo = false;
 const MATERIALES = ['Arenón', 'Grava', 'Base', 'Relleno', 'Tierra', 'Arena', 'Retiro de escombro', 'Retiro de tierra', 'Otro'];
 const OPERADORES_PRIMERO = ['EOMA-RH-0001', 'PRS-RH-0013'];
+const OPERADORES_MAQUINARIA = ['EOMA-RH-0001', 'PRS-RH-0013']; // Miguel Ángel Chicuate y Manuel Valenzuela; los demás no aparecen en la lista
 
 async function mInit() {
   if (!mListo) {
@@ -1239,6 +1262,17 @@ async function mInit() {
   } else { mRenderObras(); }
   mHistorial();
 }
+async function mObraCambio(v) {
+  document.getElementById('mClienteWrap').classList.toggle('hidden', v !== '__otro');
+  const dl = document.getElementById('mUbicList');
+  dl.innerHTML = '';
+  if (!v || v === '__otro') return;
+  try {
+    const r = await api('bitacora_maquinaria?select=ubicacion&codigo_obra=eq.' + encodeURIComponent(v) + '&ubicacion=not.is.null&order=fecha.desc&limit=50');
+    const u = [...new Set(r.map(x => x.ubicacion))];
+    dl.innerHTML = u.map(x => `<option value="${esc(x)}"></option>`).join('');
+  } catch (e) {}
+}
 function mRenderObras() {
   const prev = document.getElementById('mObra').value;
   const clientes = proyectosCache.filter(p => p.eoma);
@@ -1250,12 +1284,13 @@ function mRenderObras() {
 function mReset() {
   document.getElementById('mFecha').value = hoyISO();
   mMaq = MAQS[0] || null; mEstado = null; mSetDiesel('qr');
-  ['mCliente', 'mHorasVal', 'mHoroIni', 'mHoroFin', 'mTarifa', 'mDieselL', 'mDieselM', 'mNotas', 'mHIni', 'mHFin'].forEach(id => document.getElementById(id).value = '');
+  ['mCliente', 'mUbicacion', 'mHorasVal', 'mHoroIni', 'mHoroFin', 'mTarifa', 'mDieselL', 'mDieselM', 'mNotas', 'mHIni', 'mHFin'].forEach(id => document.getElementById(id).value = '');
   delete document.getElementById('mHorasVal').dataset.edit;
+  mComidaMin = 0; mTrasMin = 0; mComidaManual = false; document.getElementById('mTrasOtro').value = ''; document.getElementById('mResumenHoras').textContent = ''; mRefrescarTiempos();
   document.getElementById('mViajesList').innerHTML = '';
   mRenderObras();
   document.getElementById('mClienteWrap').classList.add('hidden');
-  document.getElementById('mOperador').innerHTML = '<option value="">Selecciona...</option>' + PERSONAL.map(p => `<option value="${p.codigo}">${esc(p.nombre)}</option>`).join('');
+  document.getElementById('mOperador').innerHTML = '<option value="">Selecciona...</option>' + PERSONAL.filter(p => OPERADORES_MAQUINARIA.includes(p.codigo)).map(p => `<option value="${p.codigo}">${esc(p.nombre)}</option>`).join('');
   mRenderMaq(); mSetEstado(null);
   const b = document.getElementById('mBtn'); b.disabled = false; b.innerHTML = '✓ Guardar reporte';
 }
@@ -1274,9 +1309,27 @@ function mSetEstado(e) {
   document.querySelectorAll('#mEstadoChips .caja-chip').forEach(b => b.classList.toggle('active', b.dataset.e === e));
   document.getElementById('mTrabajo').classList.toggle('hidden', e !== 'trabajo');
 }
+let mComidaMin = 0, mTrasMin = 0, mComidaManual = false;
+function mMinutos(v) { const [h, m] = v.split(':').map(Number); return h * 60 + m; }
+function mSetComida(min) { mComidaMin = min; mComidaManual = true; mRefrescarTiempos(); }
+function mSetTras(min, desdeInput) { mTrasMin = min; if (!desdeInput) document.getElementById('mTrasOtro').value = ''; mRefrescarTiempos(); }
+function mRefrescarTiempos() {
+  document.querySelectorAll('#mComidaChips .caja-chip').forEach(b => b.classList.toggle('active', Number(b.dataset.min) === mComidaMin));
+  const quick = [0, 15, 30, 45, 60].includes(mTrasMin) && !document.getElementById('mTrasOtro').value;
+  document.querySelectorAll('#mTrasChips .caja-chip').forEach(b => b.classList.toggle('active', quick && Number(b.dataset.min) === mTrasMin));
+  mAutoHoras();
+}
 function mAutoHoras() {
-  const a = document.getElementById('mHIni').value, b = document.getElementById('mHFin').value, h = document.getElementById('mHorasVal');
-  if (a && b && !h.dataset.edit) { const [ah, am] = a.split(':').map(Number), [bh, bm] = b.split(':').map(Number); const d = (bh * 60 + bm - ah * 60 - am) / 60; if (d > 0) h.value = Math.round(d * 2) / 2; }
+  const a = document.getElementById('mHIni').value, b = document.getElementById('mHFin').value, h = document.getElementById('mHorasVal'), r = document.getElementById('mResumenHoras');
+  if (!(a && b)) { if (r) r.textContent = ''; return; }
+  const ini = mMinutos(a), fin = mMinutos(b);
+  // Comida: si no la han tocado, se asume 1 hora cuando el horario cubre de 12:00 a 13:00
+  if (!mComidaManual) { mComidaMin = (ini <= 720 && fin >= 780) ? 60 : 0; document.querySelectorAll('#mComidaChips .caja-chip').forEach(x => x.classList.toggle('active', Number(x.dataset.min) === mComidaMin)); }
+  const bruto = fin - ini, neto = bruto - mComidaMin - mTrasMin;
+  if (bruto <= 0) { r.textContent = 'La hora de salida debe ser después de la de entrada.'; return; }
+  const fh = x => (Math.round(x / 60 * 100) / 100) + ' h';
+  r.textContent = `Horario ${fh(bruto)}${mComidaMin ? ' − comida ' + fh(mComidaMin) : ''}${mTrasMin ? ' − traslado ' + fh(mTrasMin) : ''} = ${neto > 0 ? fh(neto) : '0 h'} de trabajo.`;
+  if (!h.dataset.edit && neto > 0) h.value = Math.round(neto / 60 * 4) / 4;
 }
 function mSetDiesel(m) {
   mDiesel = m;
@@ -1319,9 +1372,12 @@ async function mRegistrar() {
       try { const c = await asegurarClienteEoma(nuevo); p.codigo_obra = c.codigo; p.cliente = c.nombre; }
       catch (e) { return showTmpError('mError', 'No se pudo guardar el cliente nuevo. Intenta de nuevo.'); }
     } else { p.codigo_obra = obra; p.cliente = (proyectosCache.find(x => x.codigo === obra) || {}).nombre || null; }
+    p.ubicacion = document.getElementById('mUbicacion').value.trim();
+    if (!p.ubicacion) return showTmpError('mError', 'Escribe la ubicación del trabajo.');
     p.operador_codigo = document.getElementById('mOperador').value;
     if (!p.operador_codigo) return showTmpError('mError', 'Elige quién operó.');
     p.hora_inicio = document.getElementById('mHIni').value; p.hora_fin = document.getElementById('mHFin').value;
+    p.comida_min = mComidaMin; p.traslado_min = mTrasMin;
     if (!p.hora_inicio || !p.hora_fin || p.hora_fin <= p.hora_inicio) return showTmpError('mError', 'Indica de qué hora a qué hora trabajó el operador.');
     p.tarifa_tipo = document.getElementById('mTarifaTipo').value; p.tarifa = num('mTarifa');
     if (mMaq.tipo_reporte === 'horas') {
@@ -1353,9 +1409,9 @@ async function mRegistrar() {
     showTmpError('mError', '✓ Reporte guardado.'); setTimeout(() => ok.style.cssText = '', 5000);
   } catch (e) {
     const t = e.message || '';
-    const m = t.match(/TRASLAPE: ([^"]+)/) || t.match(/YA_EXISTE: ([^"]+)/) || t.match(/HORARIO: ([^"]+)/);
+    const m = t.match(/MAQ_TRASLAPE: ([^"]+)/) || t.match(/TRASLAPE: ([^"]+)/) || t.match(/YA_EXISTE: ([^"]+)/) || t.match(/HORARIO: ([^"]+)/);
     let msg = m ? m[1] : 'Error al guardar. Intenta de nuevo.';
-    if (/TRASLAPE/.test(t)) { const cod = (t.match(/TRASLAPE: (\S+)/) || [])[1]; const per = PERSONAL.find(x => x.codigo === cod); if (per) msg = msg.replace(cod, per.nombre); msg += '. Un operador no puede estar en dos lugares a la misma hora; revisa el horario.'; }
+    if (/TRASLAPE/.test(t) && !/MAQ_TRASLAPE/.test(t)) { const cod = (t.match(/TRASLAPE: (\S+)/) || [])[1]; const per = PERSONAL.find(x => x.codigo === cod); if (per) msg = msg.replace(cod, per.nombre); msg += '. Un operador no puede estar en dos lugares a la misma hora; revisa el horario.'; }
     showTmpError('mError', msg);
     b.disabled = false; b.innerHTML = '✓ Guardar reporte';
   }
@@ -1363,14 +1419,14 @@ async function mRegistrar() {
 async function mHistorial() {
   const cont = document.getElementById('mHistorial');
   try {
-    const reps = await api('bitacora_maquinaria?select=fecha,hora_inicio,hora_fin,activo_codigo,estado,codigo_obra,cliente,operador_codigo,horas,actividad,diesel_monto,bitacora_viajes(material,viajes,m3)&order=fecha.desc,created_at.desc&limit=10');
+    const reps = await api('bitacora_maquinaria?select=fecha,hora_inicio,hora_fin,activo_codigo,estado,codigo_obra,cliente,operador_codigo,horas,actividad,ubicacion,comida_min,traslado_min,diesel_monto,bitacora_viajes(material,viajes,m3)&order=fecha.desc,created_at.desc&limit=10');
     if (!reps.length) { cont.innerHTML = '<div class="saldo-loading">Aún no hay reportes.</div>'; return; }
     const nomMaq = c => (MAQS.find(m => m.activo_codigo === c) || {}).nombre_corto || c;
     const nomPer = c => ((PERSONAL.find(p => p.codigo === c) || {}).nombre || '').split(' ').slice(0, 2).join(' ');
     cont.innerHTML = reps.map(r => {
       let det = r.estado === 'trabajo' ? (r.horas ? `${r.horas} h · ${r.actividad || ''}` : (r.bitacora_viajes || []).map(v => `${v.viajes} viajes ${v.material} (${v.m3} m³)`).join(', ')) : (r.estado === 'taller' ? 'En taller' : 'No trabajó');
       return `<div class="rep-item"><b>${r.fecha} · ${esc(nomMaq(r.activo_codigo))}</b> — ${esc(det)}
-        <div class="rep-meta">${esc(r.codigo_obra || r.cliente || '')}${r.operador_codigo ? ' · ' + esc(nomPer(r.operador_codigo)) : ''}${r.hora_inicio ? ' · ' + r.hora_inicio.slice(0, 5) + '–' + r.hora_fin.slice(0, 5) : ''}${r.diesel_monto ? ' · diésel $' + fmt(r.diesel_monto) : ''}</div></div>`;
+        <div class="rep-meta">${esc(r.cliente || r.codigo_obra || '')}${r.ubicacion ? ' · ' + esc(r.ubicacion) : ''}${r.operador_codigo ? ' · ' + esc(nomPer(r.operador_codigo)) : ''}${r.hora_inicio ? ' · ' + r.hora_inicio.slice(0, 5) + '–' + r.hora_fin.slice(0, 5) : ''}${r.comida_min ? ' · comida ' + r.comida_min + ' min' : ''}${r.traslado_min ? ' · traslado ' + r.traslado_min + ' min' : ''}${r.diesel_monto ? ' · diésel $' + fmt(r.diesel_monto) : ''}</div></div>`;
     }).join('');
   } catch (e) { cont.innerHTML = '<div class="saldo-loading">No se pudo cargar.</div>'; }
 }
