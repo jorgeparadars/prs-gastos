@@ -400,6 +400,15 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
     <!-- ── TAB MAQUINARIA EOMA ── -->
     <div id="tabMaq" class="hidden">
       <div class="screen" id="maqForm">
+        <div class="field-group" id="mDictado" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:12px;padding:12px">
+          <div class="label">Dicta el reporte del día</div>
+          <textarea id="mTextoVoz" style="height:130px" placeholder='Ej. "El viernes con Francisco Luna en Chihuahuita y Pedro Anaya, de 8:30 a 3:30 con una hora de comida. Luego se movió media hora a la incubadora y trabajó de 4 a 5:30; eso lo cobra PRS."'></textarea>
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">Usa el micrófono del teclado de tu celular. Puedes dictar varios reportes juntos: tú revisas cada uno antes de guardarlo.</div>
+          <button class="btn-secondary" id="mBtnDictar" onclick="mDictar()">✨ Interpretar dictado</button>
+          <div class="ai-loading" id="mAiLoading"><div class="spinner"></div><p>Interpretando el dictado...</p></div>
+          <div class="error-msg" id="mDictError"></div>
+          <div id="mPend"></div>
+        </div>
         <div class="field-group"><div class="label">Fecha</div><input type="date" id="mFecha"></div>
         <div class="field-group"><div class="label">Máquina</div><div class="caja-chips" id="mMaqChips"></div></div>
         <div class="field-group"><div class="label">¿Trabajó?</div>
@@ -457,7 +466,7 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           </div>
 
           <div class="field-group" style="margin-top:8px"><div class="label">Tarifa acordada con el cliente</div>
-            <div class="viaje-grid" style="margin-top:0"><select id="mTarifaTipo"></select><input type="number" id="mTarifa" step="0.01" min="0" placeholder="$ (opcional)"></div></div>
+            <div class="viaje-grid" style="margin-top:0"><select id="mTarifaTipo"></select><input type="number" id="mTarifa" step="0.01" min="0" placeholder="$ (opcional)" oninput="this.dataset.edit=1"></div></div>
         </div>
 
         <div class="field-group"><div class="label">Diésel cargado (si hubo)</div>
@@ -651,7 +660,7 @@ async function cargarProyectos() {
   let sol = [], fijos = [], eoma = [];
   try { sol = await api('v_proyectos_gastos?select=codigo,nombre,unidad_negocio&order=codigo.asc'); } catch (e) {}
   try { fijos = await api('proyectos_fijos?select=codigo,nombre&activo=eq.true&order=codigo.asc'); } catch (e) {}
-  if (tieneMaquinaria()) { try { eoma = await api('clientes_eoma?select=codigo,nombre&activo=eq.true&order=nombre.asc'); } catch (e) {} }
+  if (tieneMaquinaria()) { try { eoma = await api('clientes_eoma?select=codigo,nombre,tarifa_hora&activo=eq.true&order=nombre.asc'); } catch (e) {} }
   proyectosCache = [...fijos.map(f => Object.assign({ fijo: true }, f)), ...sol, ...eoma.map(c => Object.assign({ eoma: true }, c))];
   renderProyectoOptions(proyectosFiltrados());
 }
@@ -1246,6 +1255,7 @@ async function rHistorial() {
 
 // ── MAQUINARIA EOMA ──
 let MAQS = [], PERSONAL = [], mMaq = null, mEstado = null, mDiesel = null, mListo = false;
+let mPend = [], mDudas = [], mCardActiva = null; // dictado: reportes interpretados por la IA pendientes de revisar
 const MATERIALES = ['Arenón', 'Grava', 'Base', 'Relleno', 'Tierra', 'Arena', 'Retiro de escombro', 'Retiro de tierra', 'Otro'];
 const OPERADORES_PRIMERO = ['EOMA-RH-0001', 'PRS-RH-0013'];
 const OPERADORES_MAQUINARIA = ['EOMA-RH-0001', 'PRS-RH-0013']; // Miguel Ángel Chicuate y Manuel Valenzuela; los demás no aparecen en la lista
@@ -1262,8 +1272,17 @@ async function mInit() {
   } else { mRenderObras(); }
   mHistorial();
 }
+// Precarga la tarifa por hora guardada del cliente (si el usuario no la ha escrito a mano)
+function mAplicarTarifa(v) {
+  const el = document.getElementById('mTarifa');
+  if (el.dataset.edit) return;
+  const c = proyectosCache.find(p => p.eoma && p.codigo === v);
+  if (c && c.tarifa_hora && mMaq && mMaq.tipo_reporte === 'horas') { el.value = c.tarifa_hora; document.getElementById('mTarifaTipo').value = 'hora'; }
+  else el.value = '';
+}
 async function mObraCambio(v) {
   document.getElementById('mClienteWrap').classList.toggle('hidden', v !== '__otro');
+  mAplicarTarifa(v);
   const dl = document.getElementById('mUbicList');
   dl.innerHTML = '';
   if (!v || v === '__otro') return;
@@ -1285,7 +1304,8 @@ function mReset() {
   document.getElementById('mFecha').value = hoyISO();
   mMaq = MAQS[0] || null; mEstado = null; mSetDiesel('qr');
   ['mCliente', 'mUbicacion', 'mHorasVal', 'mHoroIni', 'mHoroFin', 'mTarifa', 'mDieselL', 'mDieselM', 'mNotas', 'mHIni', 'mHFin'].forEach(id => document.getElementById(id).value = '');
-  delete document.getElementById('mHorasVal').dataset.edit;
+  delete document.getElementById('mHorasVal').dataset.edit; delete document.getElementById('mTarifa').dataset.edit;
+  mCardActiva = null;
   mComidaMin = 0; mTrasMin = 0; mComidaManual = false; document.getElementById('mTrasOtro').value = ''; document.getElementById('mResumenHoras').textContent = ''; mRefrescarTiempos();
   document.getElementById('mViajesList').innerHTML = '';
   mRenderObras();
@@ -1303,7 +1323,7 @@ function mRenderMaq() {
   document.getElementById('mTarifaTipo').innerHTML = tipos.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   if (viajes && !document.getElementById('mViajesList').children.length) mAddViaje();
 }
-function mElegirMaq(cod) { mMaq = MAQS.find(m => m.activo_codigo === cod); document.getElementById('mViajesList').innerHTML = ''; mRenderMaq(); }
+function mElegirMaq(cod) { mMaq = MAQS.find(m => m.activo_codigo === cod); document.getElementById('mViajesList').innerHTML = ''; mRenderMaq(); mAplicarTarifa(document.getElementById('mObra').value); }
 function mSetEstado(e) {
   mEstado = e;
   document.querySelectorAll('#mEstadoChips .caja-chip').forEach(b => b.classList.toggle('active', b.dataset.e === e));
@@ -1404,7 +1424,9 @@ async function mRegistrar() {
   const b = document.getElementById('mBtn'); b.disabled = true; b.textContent = 'Guardando...';
   try {
     await api('rpc/registrar_reporte_maquinaria', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p }) });
+    const idxCard = mCardActiva;
     mReset(); mHistorial();
+    if (idxCard != null && mPend[idxCard]) { mPend[idxCard].done = true; mRenderPend(); document.getElementById('mDictado').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     const ok = document.getElementById('mError'); ok.style.cssText = 'background:#e6f4ea;border-color:#b7dfc3;color:#2d6a4f';
     showTmpError('mError', '✓ Reporte guardado.'); setTimeout(() => ok.style.cssText = '', 5000);
   } catch (e) {
@@ -1415,6 +1437,134 @@ async function mRegistrar() {
     showTmpError('mError', msg);
     b.disabled = false; b.innerHTML = '✓ Guardar reporte';
   }
+}
+// ── DICTADO DE REPORTES DE MAQUINARIA ──
+// La IA interpreta el dictado y propone uno o varios reportes; cada uno se carga en el formulario para revisarlo y guardarlo con las mismas validaciones.
+const DIAS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function mISO(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function mFechaValida(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return false;
+  const dias = (new Date(hoyISO() + 'T12:00:00') - new Date(s + 'T12:00:00')) / 86400000;
+  return dias >= 0 && dias <= 60;
+}
+function mFechaLarga(s) { const d = new Date(s + 'T12:00:00'); return `${DIAS_ES[d.getDay()]} ${d.getDate()} ${MESES_ES[d.getMonth()]}`; }
+function mHora(s) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); if (!m) return '';
+  const h = Number(m[1]), mi = Number(m[2]); if (h > 23 || mi > 59) return '';
+  return String(h).padStart(2, '0') + ':' + m[2];
+}
+function mMinLim(v) { const n = Number(v); return isNaN(n) ? 0 : Math.max(0, Math.min(600, Math.round(n))); }
+async function mDictar() {
+  const texto = document.getElementById('mTextoVoz').value.trim();
+  if (!texto) return showTmpError('mDictError', 'Dicta o escribe el reporte primero.');
+  if (!mListo) return showTmpError('mDictError', 'Espera a que cargue la lista de máquinas y vuelve a intentar.');
+  const hoy = hoyISO(), base = new Date(hoy + 'T12:00:00'), calendario = [];
+  for (let i = 0; i < 10; i++) { const d = new Date(base); d.setDate(base.getDate() - i); calendario.push(`${DIAS_ES[d.getDay()]} ${mISO(d)}${i === 0 ? ' (hoy)' : i === 1 ? ' (ayer)' : ''}`); }
+  const contexto = {
+    hoy: `${DIAS_ES[base.getDay()]} ${hoy}`, calendario,
+    clientes: proyectosCache.filter(p => p.eoma).map(p => ({ codigo: p.codigo, nombre: p.nombre })),
+    operadores: PERSONAL.filter(p => OPERADORES_MAQUINARIA.includes(p.codigo)).map(p => ({ codigo: p.codigo, nombre: p.nombre })),
+    maquinas: MAQS.map(m => ({ codigo: m.activo_codigo, nombre: m.nombre_corto, tipo: m.tipo_reporte === 'viajes' ? 'viajes' : 'horas' })),
+    actividades: [...document.getElementById('mActividad').options].map(o => o.value), materiales: MATERIALES };
+  const btn = document.getElementById('mBtnDictar'); btn.disabled = true;
+  document.getElementById('mAiLoading').classList.add('visible');
+  try {
+    const res = await llamarIA('/api/extract-maquinaria', { texto, contexto });
+    mPend = (res.reportes || []).map(r => ({ r, done: false, hidden: false }));
+    mDudas = (res.dudas || []).map(String);
+    if (!mPend.length && !mDudas.length) mDudas = ['No pude armar ningún reporte con ese dictado.'];
+    mRenderPend();
+  } catch (e) { showTmpError('mDictError', 'No se pudo interpretar el dictado. Llena el formulario a mano.'); }
+  btn.disabled = false; document.getElementById('mAiLoading').classList.remove('visible');
+}
+function mRenderPend() {
+  const cont = document.getElementById('mPend');
+  if (!mPend.length && !mDudas.length) { cont.innerHTML = ''; return; }
+  const nomMaq = r => ((MAQS.find(m => m.activo_codigo === r.activo_codigo) || mMaq || MAQS[0] || {}).nombre_corto) || '';
+  const nomPer = c => ((PERSONAL.find(p => p.codigo === c) || {}).nombre || '').split(' ').slice(0, 2).join(' ');
+  const cliDe = r => proyectosCache.find(p => p.eoma && p.codigo === r.cliente_codigo) || null;
+  const fh = x => (Math.round(x / 60 * 100) / 100) + ' h';
+  const visibles = mPend.map((p, i) => ({ p, i })).filter(x => !x.p.hidden);
+  let html = visibles.length ? `<div class="label" style="margin-top:12px">Esto entendí (${visibles.length} reporte${visibles.length > 1 ? 's' : ''})</div>` : '';
+  html += visibles.map(({ p, i }) => {
+    const r = p.r, falta = [];
+    const fecha = mFechaValida(r.fecha) ? mFechaLarga(r.fecha) : (falta.push('fecha'), 'Fecha sin confirmar');
+    const cli = (cliDe(r) || {}).nombre || r.cliente_nuevo || '';
+    if (p.done) return `<div class="viaje-row" style="opacity:.65"><b>✓ Guardado</b> · ${esc(fecha)}${cli ? ' · ' + esc(cli) : ''}${r.ubicacion ? ' · ' + esc(r.ubicacion) : ''}</div>`;
+    const estado = ['trabajo', 'sin_trabajo', 'taller'].includes(r.estado) ? r.estado : 'trabajo';
+    const lineas = [];
+    if (estado !== 'trabajo') lineas.push(estado === 'taller' ? 'En taller' : 'No trabajó');
+    else {
+      if (!cli) falta.push('cliente'); else lineas.push('Cliente: ' + esc(cli) + (!cliDe(r) ? ' (nuevo)' : ''));
+      if (!r.ubicacion) falta.push('ubicación'); else lineas.push('Ubicación: ' + esc(r.ubicacion));
+      if (!r.operador_codigo || !nomPer(r.operador_codigo)) falta.push('operador'); else lineas.push('Operador: ' + esc(nomPer(r.operador_codigo)));
+      const a = mHora(r.hora_inicio), b = mHora(r.hora_fin);
+      if (a && b && mMinutos(b) > mMinutos(a)) {
+        const ini = mMinutos(a), fin = mMinutos(b);
+        const com = r.comida_min != null ? mMinLim(r.comida_min) : ((ini <= 720 && fin >= 780) ? 60 : 0), tra = mMinLim(r.traslado_min);
+        const neto = fin - ini - com - tra;
+        lineas.push(`Horario: ${a}–${b}${com ? ' − comida ' + fh(com) : ''}${tra ? ' − traslado ' + fh(tra) : ''}${neto > 0 ? ' = ' + fh(neto) + ' de trabajo' : ''}`);
+      } else { falta.push('horario'); if (r.horas > 0) lineas.push(`Horas dictadas: ${esc(r.horas)} (sin horario)`); }
+      const tar = r.tarifa > 0 ? Number(r.tarifa) : Number((cliDe(r) || {}).tarifa_hora) || 0;
+      if (tar) lineas.push(`Tarifa: $${fmt(tar)}${r.tarifa > 0 ? '' : ' (guardada del cliente)'}`);
+      if (Array.isArray(r.viajes) && r.viajes.length) lineas.push('Viajes: ' + r.viajes.map(v => `${esc(v.viajes)} de ${esc(v.material)}`).join(', '));
+    }
+    if (r.diesel_litros > 0 || r.diesel_monto > 0) lineas.push(`Diésel: ${r.diesel_litros > 0 ? esc(r.diesel_litros) + ' L' : ''}${r.diesel_monto > 0 ? ' $' + fmt(r.diesel_monto) : ''}`);
+    if (r.notas) lineas.push('Notas: ' + esc(r.notas));
+    return `<div class="viaje-row"><b>${esc(fecha)} · ${esc(nomMaq(r))}</b>
+      <div style="font-size:12px;line-height:1.55;margin-top:4px">${lineas.join('<br>')}</div>
+      ${falta.length ? `<div style="font-size:12px;color:#c0392b;margin-top:4px">Falta confirmar: ${falta.join(', ')}</div>` : ''}
+      <div style="display:flex;gap:8px;align-items:center"><button class="btn-secondary" style="flex:1" onclick="mCargarReporte(${i})">Revisar y guardar</button><button class="link-btn" onclick="mDescartar(${i})" style="color:#c0392b">Descartar</button></div></div>`;
+  }).join('');
+  if (mDudas.length) html += `<div style="font-size:12px;color:#8a6d3b;background:#fffbe6;border:1px solid #f0e2a8;border-radius:10px;padding:8px 10px;margin-top:8px">Revisa: ${mDudas.map(esc).join(' · ')}</div>`;
+  html += `<button class="link-btn" onclick="mLimpiarDictado()">Limpiar dictado</button>`;
+  cont.innerHTML = html;
+}
+function mDescartar(i) { if (mPend[i]) { mPend[i].hidden = true; mRenderPend(); } }
+function mLimpiarDictado() { mPend = []; mDudas = []; document.getElementById('mTextoVoz').value = ''; mRenderPend(); }
+function mCargarReporte(i) {
+  const p = mPend[i]; if (!p) return;
+  const r = p.r;
+  mReset();
+  mCardActiva = i;
+  const set = (id, v) => { if (v != null && v !== '') document.getElementById(id).value = v; };
+  const maq = MAQS.find(m => m.activo_codigo === r.activo_codigo);
+  if (maq) { mMaq = maq; mRenderMaq(); }
+  if (mFechaValida(r.fecha)) set('mFecha', r.fecha);
+  mSetEstado(['trabajo', 'sin_trabajo', 'taller'].includes(r.estado) ? r.estado : 'trabajo');
+  if (mEstado === 'trabajo') {
+    const sel = document.getElementById('mObra');
+    if (r.cliente_codigo && [...sel.options].some(o => o.value === r.cliente_codigo)) { sel.value = r.cliente_codigo; mObraCambio(r.cliente_codigo); }
+    else if (r.cliente_nuevo) { sel.value = '__otro'; mObraCambio('__otro'); set('mCliente', String(r.cliente_nuevo).trim()); }
+    set('mUbicacion', r.ubicacion);
+    if (r.operador_codigo && OPERADORES_MAQUINARIA.includes(r.operador_codigo)) document.getElementById('mOperador').value = r.operador_codigo;
+    set('mHIni', mHora(r.hora_inicio)); set('mHFin', mHora(r.hora_fin));
+    if (r.comida_min != null && r.comida_min !== '') { mComidaMin = mMinLim(r.comida_min); mComidaManual = true; }
+    if (r.traslado_min != null && r.traslado_min !== '') { mTrasMin = mMinLim(r.traslado_min); if (![0, 15, 30, 45, 60].includes(mTrasMin)) document.getElementById('mTrasOtro').value = mTrasMin; }
+    mRefrescarTiempos();
+    if (r.horas > 0 && !(mHora(r.hora_inicio) && mHora(r.hora_fin))) { set('mHorasVal', r.horas); document.getElementById('mHorasVal').dataset.edit = 1; }
+    if (r.actividad && [...document.getElementById('mActividad').options].some(o => o.value === r.actividad)) document.getElementById('mActividad').value = r.actividad;
+    if (mMaq && mMaq.tipo_reporte === 'viajes') {
+      const lista = document.getElementById('mViajesList'); lista.innerHTML = '';
+      (Array.isArray(r.viajes) ? r.viajes : []).forEach(v => {
+        mAddViaje(); const row = lista.lastElementChild;
+        row.querySelector('.vMat').value = MATERIALES.includes(v.material) ? v.material : 'Otro';
+        row.querySelector('.vNum').value = Number(v.viajes) || '';
+        row.querySelector('.vM3').value = Number(v.viajes) ? Number(v.viajes) * 7 : '';
+        row.querySelector('.vOri').value = v.origen || ''; row.querySelector('.vDes').value = v.destino || '';
+        row.querySelector('.vKm').value = v.km > 0 ? v.km : '';
+      });
+      if (!lista.children.length) mAddViaje();
+    }
+    if (r.tarifa > 0) { set('mTarifa', r.tarifa); document.getElementById('mTarifa').dataset.edit = 1; }
+  }
+  if (r.diesel_litros > 0) set('mDieselL', r.diesel_litros);
+  if (r.diesel_monto > 0) set('mDieselM', r.diesel_monto);
+  if (['efectivo', 'tarjeta', 'qr', 'recurso_prs'].includes(r.diesel_metodo)) mSetDiesel(r.diesel_metodo);
+  set('mNotas', r.notas);
+  mAutoHoras();
+  document.getElementById('mFecha').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 async function mHistorial() {
   const cont = document.getElementById('mHistorial');
