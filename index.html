@@ -366,6 +366,9 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
     <!-- ── TAB RECURSOS PRS ── -->
     <div id="tabRec" class="hidden">
       <div class="screen">
+        <div id="rEditBanner" class="hidden" style="background:var(--orange-light);border:1px solid var(--orange);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px">
+          <b>Editando reporte</b> — corrige lo necesario y guarda. La herramienta que llegó o se retiró no se modifica aquí.
+          <div><button class="link-btn" onclick="rReset()">✕ Cancelar edición</button></div></div>
         <div class="field-group"><div class="label">Fecha</div><input type="date" id="rFecha"></div>
         <div class="field-group"><div class="label">Obra o bodega</div><select id="rObra" onchange="rRenderActivos()"></select></div>
 
@@ -377,7 +380,7 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           <input type="text" id="rBuscarPer" placeholder="Buscar nombre..." oninput="rRenderPersonal()" style="margin-bottom:8px">
           <div id="rPersonal"></div></div>
 
-        <div class="field-group"><div class="label">Herramienta y maquinaria que llegó aquí</div>
+        <div class="field-group" id="rLleganGroup"><div class="label">Herramienta y maquinaria que llegó aquí</div>
           <input type="text" id="rBuscarAct" placeholder="Buscar (bailarina, revolvedora, cortadora...)" oninput="rRenderActivos()" style="margin-bottom:8px">
           <div id="rLlegan"></div></div>
         <div class="field-group" id="rSalenGroup"><div class="label">Se retiró de aquí</div><div id="rSalen"></div>
@@ -1100,7 +1103,7 @@ async function guardarReparto() {
 }
 
 // ── RECURSOS PRS (personal + herramienta por obra) ──
-let rUso = {}, rListo = false, ACTIVOS = [], UBICS = [], CUADRILLAS = [], rDesglose = {}, rSel = {}, rLlegan = new Set(), rSalen = new Set();
+let rEditId = null, rReps = [], rUso = {}, rListo = false, ACTIVOS = [], UBICS = [], CUADRILLAS = [], rDesglose = {}, rSel = {}, rLlegan = new Set(), rSalen = new Set();
 async function rInit() {
   if (!rListo) {
     try {
@@ -1117,6 +1120,9 @@ function rReset() {
   document.getElementById('rFecha').value = hoyISO();
   ['rBuscarPer', 'rBuscarAct', 'rNotas'].forEach(id => document.getElementById(id).value = '');
   rSel = {}; rDesglose = {}; rUso = {}; rLlegan = new Set(); rSalen = new Set();
+  rEditId = null;
+  document.getElementById('rEditBanner').classList.add('hidden');
+  document.getElementById('rLleganGroup').classList.remove('hidden');
   const obras = proyectosCache.filter(p => !p.fijo && p.unidad_negocio !== 'Constructora EOMA');
   const sel = document.getElementById('rObra'), prev = sel.value;
   sel.innerHTML = '<option value="">Selecciona...</option>' +
@@ -1196,7 +1202,7 @@ function rRenderActivos() {
       <span>${esc(a.descripcion)}<br><span style="font-size:11px;color:var(--text-secondary)">${a.codigo} · ahora en ${esc(rNomUbic(a.ubicacion))}</span></span></label>`).join('')
     || `<div style="font-size:12px;color:var(--text-secondary)">${q ? 'Sin resultados.' : 'Escribe arriba para buscar.'}</div>`;
   const aqui = obra ? ACTIVOS.filter(a => a.ubicacion === obra) : [];
-  document.getElementById('rSalenGroup').classList.toggle('hidden', !aqui.length);
+  document.getElementById('rSalenGroup').classList.toggle('hidden', !aqui.length || !!rEditId);
   const dsel = document.getElementById('rDestino'), dprev = dsel.value;
   const dests = UBICS.filter(u => u.codigo !== obra);
   dsel.innerHTML = dests.map(u => `<option value="${u.codigo}">${esc(u.nombre)}</option>`).join('');
@@ -1233,6 +1239,7 @@ async function rRegistrar() {
   if (personal.some(x => !x.hora_inicio || !x.hora_fin || x.hora_fin <= x.hora_inicio)) return showTmpError('rError', 'Revisa los horarios: la hora de salida debe ser después de la de entrada.');
   const uso = Object.entries(rUso).filter(([, h]) => Number(h) > 0).map(([activo_codigo, h]) => ({ activo_codigo, horas: Number(h) }));
   if (uso.some(u => u.horas > 24)) return showTmpError('rError', 'Las horas de una máquina no pueden ser más de 24.');
+  if (rEditId) return rGuardarEdicion(obra, personal, uso);
   // Si se usó una máquina que no estaba registrada en esta obra, se registra que llegó aquí
   uso.forEach(u => { const act = ACTIVOS.find(x => x.codigo === u.activo_codigo); if (act && act.ubicacion !== obra) rLlegan.add(u.activo_codigo); });
   if (!personal.length && !rLlegan.size && !rSalen.size && !uso.length) return showTmpError('rError', 'Marca al menos una persona, una herramienta o horas de maquinaria.');
@@ -1253,10 +1260,58 @@ async function rRegistrar() {
     b.disabled = false; b.textContent = '✓ Guardar reporte del día';
   }
 }
+// Edición: quien capturó puede corregir su reporte dentro de 7 días; el admin, siempre
+function rPuedeEditar(r) {
+  if (!PERFIL) return false;
+  if (PERFIL.es_admin) return true;
+  return r.capturado_por === PERFIL.user_id && (Date.now() - new Date(r.created_at).getTime()) < 7 * 86400000;
+}
+function rEditar(id) {
+  const r = rReps.find(x => x.id === id);
+  if (!r) return;
+  rReset();
+  rEditId = id;
+  document.getElementById('rFecha').value = r.fecha;
+  const sel = document.getElementById('rObra');
+  if (![...sel.options].some(o => o.value === r.codigo_obra)) sel.insertAdjacentHTML('beforeend', `<option value="${r.codigo_obra}">${esc(rNomUbic(r.codigo_obra))}</option>`);
+  sel.value = r.codigo_obra;
+  document.getElementById('rNotas').value = r.notas || '';
+  (r.reporte_recursos_personal || []).forEach(x => { rSel[x.rh_codigo] = { rh_codigo: x.rh_codigo, hora_inicio: x.hora_inicio.slice(0, 5), hora_fin: x.hora_fin.slice(0, 5), editado: true }; });
+  CUADRILLAS.forEach(c => { if (PERSONAL.some(p => p.cuadrilla === c.codigo && rSel[p.codigo])) rDesglose[c.codigo] = true; });
+  (r.uso_maquinaria || []).forEach(u => { rUso[u.activo_codigo] = u.horas; });
+  document.getElementById('rEditBanner').classList.remove('hidden');
+  document.getElementById('rLleganGroup').classList.add('hidden');
+  rRenderPersonal(); rRenderActivos();
+  document.getElementById('rBtn').textContent = '✓ Guardar cambios';
+  document.getElementById('tabRec').scrollIntoView({ behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+async function rGuardarEdicion(obra, personal, uso) {
+  const fecha = document.getElementById('rFecha').value;
+  if (!fecha) return showTmpError('rError', 'Indica la fecha.');
+  if (fecha > hoyISO()) return showTmpError('rError', 'La fecha no puede ser futura.');
+  const p = { fecha, codigo_obra: obra, personal, uso, notas: document.getElementById('rNotas').value.trim() };
+  const b = document.getElementById('rBtn'); b.disabled = true; b.textContent = 'Guardando...';
+  try {
+    await api('rpc/editar_reporte_recursos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: rEditId, p }) });
+    ACTIVOS = await api('v_activos_movibles?select=*&order=codigo.asc');
+    rReset(); rHistorial();
+    const ok = document.getElementById('rError'); ok.style.cssText = 'background:#e6f4ea;border-color:#b7dfc3;color:#2d6a4f';
+    showTmpError('rError', '✓ Cambios guardados.'); setTimeout(() => ok.style.cssText = '', 5000);
+  } catch (e) {
+    const t = e.message || '';
+    let msg = 'Error al guardar los cambios. Intenta de nuevo.';
+    const m = t.match(/TRASLAPE: (\S+) ([^"]+)/), q = t.match(/(SIN_PERMISO|FECHA|OBRA|NO_EXISTE): ([^"]+)/);
+    if (m) { const per = PERSONAL.find(x => x.codigo === m[1]); msg = `${per ? per.nombre : m[1]} ${m[2]}. Ajusta su horario: no puede estar en dos lugares a la misma hora.`; }
+    else if (q) msg = q[2].charAt(0).toUpperCase() + q[2].slice(1) + '.';
+    showTmpError('rError', msg);
+    b.disabled = false; b.textContent = '✓ Guardar cambios';
+  }
+}
 async function rHistorial() {
   const cont = document.getElementById('rHistorial');
   try {
-    const reps = await api('reporte_recursos?select=fecha,codigo_obra,notas,reporte_recursos_personal(rh_codigo,hora_inicio,hora_fin),movimientos_activos(activo_codigo,destino)&order=fecha.desc,created_at.desc&limit=8');
+    const reps = rReps = await api('reporte_recursos?select=id,fecha,codigo_obra,notas,capturado_por,created_at,reporte_recursos_personal(rh_codigo,hora_inicio,hora_fin),uso_maquinaria(activo_codigo,horas),movimientos_activos(activo_codigo,destino)&order=fecha.desc,created_at.desc&limit=12');
     if (!reps.length) { cont.innerHTML = '<div class="saldo-loading">Aún no hay reportes.</div>'; return; }
     const nomPer = c => ((PERSONAL.find(p => p.codigo === c) || {}).nombre || c).split(' ').slice(0, 2).join(' ');
     const nomAct = c => ((ACTIVOS.find(a => a.codigo === c) || {}).descripcion || c).split(',')[0];
@@ -1265,7 +1320,8 @@ async function rHistorial() {
       return `<div class="rep-item"><b>${r.fecha} · ${esc(rNomUbic(r.codigo_obra))}</b> — ${per.length} persona${per.length === 1 ? '' : 's'}
         <div class="rep-meta">${per.map(x => esc(nomPer(x.rh_codigo)) + ' ' + x.hora_inicio.slice(0, 5) + '–' + x.hora_fin.slice(0, 5)).join(' · ')}</div>
         ${mov.length ? `<div class="rep-meta">${mov.map(x => (UBICS.some(u => u.codigo === x.destino) && x.destino !== r.codigo_obra ? '↩ ' + esc(nomAct(x.activo_codigo)) + ' a ' + esc(rNomUbic(x.destino)) : '→ ' + esc(nomAct(x.activo_codigo)))).join(' · ')}</div>` : ''}
-        ${r.notas ? `<div class="rep-meta">${esc(r.notas)}</div>` : ''}</div>`;
+        ${r.notas ? `<div class="rep-meta">${esc(r.notas)}</div>` : ''}
+        ${rPuedeEditar(r) ? `<button class="link-btn" onclick="rEditar('${r.id}')">✎ Editar</button>` : ''}</div>`;
     }).join('');
   } catch (e) { cont.innerHTML = '<div class="saldo-loading">No se pudo cargar.</div>'; }
 }
