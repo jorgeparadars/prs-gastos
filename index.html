@@ -259,6 +259,14 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           <select id="obra" onchange="updateProgress()">
             <option value="">Selecciona...</option>
           </select>
+          <div id="obraExternaBox">
+            <button type="button" class="link-btn" onclick="document.getElementById('obraExternaForm').classList.toggle('hidden'); document.getElementById('obraExternaCod').focus()">¿La obra no aparece? Escribe su código</button>
+            <div id="obraExternaForm" class="hidden" style="display:flex;gap:8px;margin-top:4px">
+              <input type="text" id="obraExternaCod" placeholder="Ej. MMTOOA26-01" autocomplete="off" style="text-transform:uppercase;flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarObraExterna()}">
+              <button type="button" class="btn-secondary" style="width:auto;padding:0 14px" onclick="buscarObraExterna()">Buscar</button>
+            </div>
+            <div id="obraExternaMsg" style="font-size:12px;margin-top:4px"></div>
+          </div>
           <div id="nuevoClienteEoma" class="hidden">
             <button type="button" class="btn-secondary" onclick="toggleNuevoCliente()">＋ Agregar cliente de EOMA</button>
             <div id="nuevoClienteForm" class="hidden" style="margin-top:8px">
@@ -690,10 +698,30 @@ function renderProyectoOptions(lista) {
     lista.map(p => `<option value="${p.codigo}">${esc(etiquetaObra(p))}</option>`).join('');
   document.getElementById('nuevoClienteEoma').classList.toggle('hidden', !(esEoma() && tieneMaquinaria()));
   if (!esEoma()) document.getElementById('nuevoClienteForm').classList.add('hidden');
+  document.getElementById('obraExternaBox').classList.toggle('hidden', esEoma());
   if (lista.some(p => p.codigo === prev)) sel.value = prev;
   updateProgress();
 }
 function filterProyectos() { renderProyectoOptions(proyectosFiltrados()); }
+// Obra que no está en la lista del usuario (p. ej. apoyo en otra obra): se busca por código exacto
+async function buscarObraExterna() {
+  const inp = document.getElementById('obraExternaCod'), msg = document.getElementById('obraExternaMsg');
+  const cod = inp.value.trim().toUpperCase();
+  if (!cod) return;
+  msg.style.color = 'var(--text-secondary)'; msg.textContent = 'Buscando...';
+  let r = [];
+  try { r = await api('rpc/buscar_codigo_obra', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_codigo: cod }) }); }
+  catch (e) { msg.style.color = '#c0392b'; msg.textContent = 'No se pudo buscar. Intenta de nuevo.'; return; }
+  if (!r.length) { msg.style.color = '#c0392b'; msg.textContent = `No existe una obra activa con el código ${cod}. Revisa el código con Jorge.`; return; }
+  const p = r[0];
+  if (!proyectosCache.some(x => x.codigo === p.codigo)) proyectosCache.push(Object.assign({ externa: true }, p));
+  document.getElementById('obraSearch').value = '';
+  renderProyectoOptions(proyectosFiltrados());
+  document.getElementById('obra').value = p.codigo;
+  inp.value = ''; document.getElementById('obraExternaForm').classList.add('hidden');
+  msg.style.color = 'var(--text-secondary)'; msg.textContent = `✓ ${etiquetaObra(p)} (obra fuera de tu lista)`;
+  updateProgress();
+}
 function toggleNuevoCliente() {
   const f = document.getElementById('nuevoClienteForm');
   f.classList.toggle('hidden');
@@ -1054,7 +1082,7 @@ function nuevoGasto() {
   document.getElementById('screenForm').classList.remove('hidden');
   document.getElementById('screenSuccess').classList.add('hidden');
   ['obraSearch', 'textoVoz', 'fMonto', 'fProveedor', 'fConcepto', 'bLitros', 'bNota', 'bFecha'].forEach(id => document.getElementById(id).value = '');
-  document.getElementById('obra').value = '';
+  document.getElementById('obra').value = ''; document.getElementById('obraExternaMsg').textContent = '';
   document.getElementById('fCategoria').value = '';
   document.getElementById('fFecha').value = hoyISO();
   document.getElementById('photoLabel').textContent = 'Toca para tomar foto o seleccionar imagen';
