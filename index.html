@@ -420,6 +420,9 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           <div class="error-msg" id="mDictError"></div>
           <div id="mPend"></div>
         </div>
+        <div id="mEditBanner" class="hidden" style="background:var(--orange-light);border:1px solid var(--orange);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px">
+          <b>Editando reporte de maquinaria</b> — corrige lo necesario y guarda. El diésel del reporte se corrige junto con él.
+          <div><button class="link-btn" onclick="mReset()">✕ Cancelar edición</button></div></div>
         <div class="field-group"><div class="label">Fecha</div><input type="date" id="mFecha"></div>
         <div class="field-group"><div class="label">Máquina</div><div class="caja-chips" id="mMaqChips"></div></div>
         <div class="field-group"><div class="label">¿Trabajó?</div>
@@ -769,7 +772,8 @@ async function cargarSaldos() {
   content.innerHTML = '<div class="saldo-loading">Cargando...</div>';
   try {
     CAJAS = await api('v_saldos_cajas?select=*&order=nombre.asc');
-    let movs = await api('movimientos_efectivo?select=fecha,tipo,origen,monto,concepto,proveedor,codigo,con_factura,caja_id&order=fecha.desc,created_at.desc&limit=60');
+    let movs = await api('movimientos_efectivo?select=id,fecha,tipo,origen,monto,concepto,proveedor,codigo,categoria,con_factura,caja_id,capturado_por,created_at&order=fecha.desc,created_at.desc&limit=60');
+    G_HIST = {};
     let html = '';
     const deUnidad = CAJAS.filter(c => c.unidad_negocio === UNIDAD);
     const ordenadas = [...deUnidad.filter(c => c.responsable === PERFIL.iniciales), ...deUnidad.filter(c => c.responsable !== PERFIL.iniciales)];
@@ -816,6 +820,8 @@ async function cargarSaldos() {
       html += `<div class="saldo-section-title">Últimos movimientos</div>`;
       movs.forEach(m => {
         const ing = m.tipo === 'ingreso';
+        G_HIST['efectivo:' + m.id] = m;
+        const btnEd = gPuedeEditar('efectivo', m) ? `<button class="link-btn" style="padding:2px 0" onclick="gEditar('efectivo','${m.id}')">✎ Editar</button>` : '';
         const desc = [m.proveedor, m.concepto].filter(Boolean).join(' — ') || m.origen;
         html += `
           <div class="historial-item">
@@ -824,6 +830,7 @@ async function cargarSaldos() {
               <div>
                 <div class="historial-desc">${esc(desc)}${m.con_factura ? '<span class="badge-factura">factura</span>' : ''}</div>
                 <div class="historial-meta">${m.fecha} · ${nombreCaja(m.caja_id)}${m.codigo ? ' · ' + esc(etiquetaCodigo(m.codigo)) : ''}</div>
+                ${btnEd}
               </div>
             </div>
             <div class="historial-monto ${ing ? 'entrega' : 'gasto'}">${ing ? '+' : '-'}$${fmt(m.monto)}</div>
@@ -831,14 +838,16 @@ async function cargarSaldos() {
       });
     }
     try {
-      const tj = await api(`gastos_tarjeta?select=fecha,monto,proveedor,concepto,codigo,responsable,con_factura,conciliado,origen,tarjetas_pago(nombre)&unidad_negocio=eq.${encodeURIComponent(UNIDAD)}&order=fecha.desc,created_at.desc&limit=15`);
+      const tj = await api(`gastos_tarjeta?select=id,fecha,monto,proveedor,concepto,codigo,categoria,responsable,con_factura,conciliado,origen,capturado_por,created_at,bitacora_id,tarjetas_pago(nombre)&unidad_negocio=eq.${encodeURIComponent(UNIDAD)}&order=fecha.desc,created_at.desc&limit=15`);
       if (tj.length) {
         html += `<div class="saldo-section-title">Pagado con tarjeta o por Jorge</div>`;
         tj.forEach(t => {
           const pj = t.origen === 'pagado_por_jorge';
+          G_HIST['tarjeta:' + t.id] = t;
+          const btnEd = gPuedeEditar('tarjeta', t) ? `<button class="link-btn" style="padding:2px 0" onclick="gEditar('tarjeta','${t.id}')">✎ Editar</button>` : '';
           html += `<div class="historial-item"><div class="historial-left"><div class="historial-dot" style="background:#7a7a7a"></div><div>
             <div class="historial-desc">${esc([t.proveedor, t.concepto].filter(Boolean).join(' — ') || (pj ? 'Gasto pagado por Jorge' : 'Gasto con tarjeta'))}${t.con_factura ? '<span class="badge-factura">factura</span>' : ''}</div>
-            <div class="historial-meta">${t.fecha}${pj ? ' · Pagó Jorge' : t.tarjetas_pago ? ' · ' + esc(t.tarjetas_pago.nombre) : ''}${PERFIL.es_admin ? ' · ' + t.responsable : ''}${t.codigo ? ' · ' + esc(etiquetaCodigo(t.codigo)) : ''}${pj ? (t.conciliado ? ' · ✓ confirmado' : ' · por confirmar') : (t.conciliado ? ' · ✓ banco' : '')}</div></div></div>
+            <div class="historial-meta">${t.fecha}${pj ? ' · Pagó Jorge' : t.tarjetas_pago ? ' · ' + esc(t.tarjetas_pago.nombre) : ''}${PERFIL.es_admin ? ' · ' + t.responsable : ''}${t.codigo ? ' · ' + esc(etiquetaCodigo(t.codigo)) : ''}${pj ? (t.conciliado ? ' · ✓ confirmado' : ' · por confirmar') : (t.conciliado ? ' · ✓ banco' : '')}</div>${btnEd}</div></div>
             <div class="historial-monto" style="color:#555">${pj ? '🏦' : '💳'} $${fmt(t.monto)}</div></div>`;
         });
       }
@@ -860,6 +869,89 @@ async function cargarSaldos() {
     if (err.message !== 'sin sesión') content.innerHTML = '<div class="saldo-loading">Error al cargar. Verifica tu conexión.</div>';
     console.error(err);
   }
+}
+
+// ── EDITAR GASTOS (efectivo y tarjeta) ──
+// Quien capturó puede corregir dentro de 7 días; el admin, siempre. El diésel de maquinaria se corrige desde su reporte.
+let G_HIST = {}, gSel = null;
+const SIETE_DIAS = 7 * 86400000;
+function gPuedeEditar(tabla, r) {
+  if (!PERFIL) return false;
+  if (tabla === 'efectivo' && (r.tipo !== 'egreso' || r.origen !== 'gasto_reportado')) return false;
+  if (tabla === 'tarjeta' && (r.bitacora_id || r.origen === 'diesel_maquinaria')) return false;
+  if (PERFIL.es_admin) return true;
+  if (tabla === 'tarjeta' && r.conciliado) return false;
+  if (Date.now() - new Date(r.created_at).getTime() >= SIETE_DIAS) return false;
+  if (r.capturado_por) return r.capturado_por === PERFIL.user_id;
+  const dueno = tabla === 'efectivo' ? (CAJAS.find(c => c.caja_id === r.caja_id) || {}).responsable : r.responsable;
+  return dueno === PERFIL.iniciales;
+}
+function gEditar(tabla, id) {
+  const r = G_HIST[tabla + ':' + id]; if (!r) return;
+  gSel = { tabla, id };
+  document.getElementById('gTitulo').textContent = tabla === 'efectivo' ? 'Editar gasto en efectivo' : 'Editar gasto con tarjeta';
+  document.getElementById('gInfo').textContent = tabla === 'efectivo' ? 'Al cambiar el monto se ajusta solo el saldo de la caja.' : 'No descuenta de ninguna caja.';
+  document.getElementById('gFecha').value = r.fecha;
+  document.getElementById('gMonto').value = r.monto;
+  document.getElementById('gProveedor').value = r.proveedor || '';
+  document.getElementById('gConcepto').value = r.concepto || '';
+  const cats = [...document.getElementById('fCategoria').options].filter(o => o.value).map(o => o.value);
+  if (r.categoria && !cats.includes(r.categoria)) cats.push(r.categoria);
+  document.getElementById('gCategoria').innerHTML = '<option value="">Sin categoría</option>' + cats.map(c => `<option>${esc(c)}</option>`).join('');
+  document.getElementById('gCategoria').value = r.categoria || '';
+  gRenderObras(r.codigo);
+  document.getElementById('gFactura').checked = !!r.con_factura;
+  document.getElementById('gObraCod').value = ''; document.getElementById('gObraMsg').textContent = '';
+  const b = document.getElementById('gBtn'); b.disabled = false; b.textContent = '✓ Guardar cambios';
+  document.getElementById('gBtnDel').disabled = false;
+  document.getElementById('gModal').classList.remove('hidden');
+}
+function gRenderObras(actual) {
+  const lista = proyectosCache.filter(p => esEoma() ? p.eoma : (!p.eoma && (p.fijo || p.unidad_negocio !== 'Constructora EOMA')));
+  const sel = document.getElementById('gObra');
+  let html = `<option value="">${esEoma() ? 'Sin obra (gasto general EOMA)' : 'Sin obra'}</option>` + lista.map(p => `<option value="${p.codigo}">${esc(etiquetaObra(p))}</option>`).join('');
+  if (actual && !lista.some(p => p.codigo === actual)) html += `<option value="${esc(actual)}">${esc(etiquetaCodigo(actual))}</option>`;
+  sel.innerHTML = html; sel.value = actual || '';
+}
+async function gBuscarObra() {
+  const cod = document.getElementById('gObraCod').value.trim().toUpperCase(), msg = document.getElementById('gObraMsg');
+  if (!cod) return;
+  let r = [];
+  try { r = await api('rpc/buscar_codigo_obra', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_codigo: cod }) }); } catch (e) {}
+  if (!r.length) { msg.style.color = '#c0392b'; msg.textContent = `No existe una obra activa con el código ${cod}.`; return; }
+  const p = r[0];
+  if (!proyectosCache.some(x => x.codigo === p.codigo)) proyectosCache.push(Object.assign({ externa: true }, p));
+  gRenderObras(p.codigo);
+  msg.style.color = 'var(--text-secondary)'; msg.textContent = '✓ ' + etiquetaObra(p);
+}
+function gCerrar() { document.getElementById('gModal').classList.add('hidden'); gSel = null; }
+function gMsgError(e, def) {
+  const t = e.message || '';
+  const m = t.match(/(SIN_PERMISO|CONCILIADO|REEMBOLSADO|DIESEL|FECHA|MONTO|NO_EXISTE|SOLO_GASTOS): ([^"]+)/);
+  return m ? m[2].charAt(0).toUpperCase() + m[2].slice(1) + '.' : def;
+}
+async function gGuardar() {
+  if (!gSel) return;
+  const p = { fecha: document.getElementById('gFecha').value, monto: parseFloat(document.getElementById('gMonto').value),
+    proveedor: document.getElementById('gProveedor').value.trim(), concepto: document.getElementById('gConcepto').value.trim(),
+    categoria: document.getElementById('gCategoria').value, codigo: document.getElementById('gObra').value, con_factura: document.getElementById('gFactura').checked };
+  if (!p.fecha) return showTmpError('gError', 'Indica la fecha.');
+  if (p.fecha > hoyISO()) return showTmpError('gError', 'La fecha no puede ser futura.');
+  if (!(p.monto > 0)) return showTmpError('gError', 'Indica un monto válido.');
+  if (!p.codigo && !esEoma()) return showTmpError('gError', 'Selecciona la obra o proyecto.');
+  const b = document.getElementById('gBtn'); b.disabled = true; b.textContent = 'Guardando...';
+  try {
+    await api('rpc/editar_gasto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_tabla: gSel.tabla, p_id: gSel.id, p }) });
+    gCerrar(); cargarSaldos();
+  } catch (e) { showTmpError('gError', gMsgError(e, 'No se pudo guardar. Intenta de nuevo.')); b.disabled = false; b.textContent = '✓ Guardar cambios'; }
+}
+async function gEliminar() {
+  if (!gSel || !confirm('¿Borrar este gasto? Se quita de la caja y de la obra.')) return;
+  const d = document.getElementById('gBtnDel'); d.disabled = true;
+  try {
+    await api('rpc/eliminar_gasto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_tabla: gSel.tabla, p_id: gSel.id }) });
+    gCerrar(); cargarSaldos();
+  } catch (e) { showTmpError('gError', gMsgError(e, 'No se pudo borrar. Intenta de nuevo.')); d.disabled = false; }
 }
 
 async function registrarArqueo(cajaId) {
@@ -1356,7 +1448,7 @@ async function rHistorial() {
 
 // ── MAQUINARIA EOMA ──
 let MAQS = [], PERSONAL = [], mMaq = null, mEstado = null, mDiesel = null, mListo = false;
-let mPend = [], mDudas = [], mCardActiva = null; // dictado: reportes interpretados por la IA pendientes de revisar
+let mPend = [], mDudas = [], mCardActiva = null, mEditId = null, mReps = []; // dictado: reportes interpretados por la IA pendientes de revisar
 const MATERIALES = ['Arenón', 'Grava', 'Base', 'Relleno', 'Tierra', 'Arena', 'Retiro de escombro', 'Retiro de tierra', 'Otro'];
 const OPERADORES_PRIMERO = ['EOMA-RH-0001', 'PRS-RH-0013'];
 const OPERADORES_MAQUINARIA = ['EOMA-RH-0001', 'PRS-RH-0013']; // Miguel Ángel Chicuate y Manuel Valenzuela; los demás no aparecen en la lista
@@ -1407,6 +1499,7 @@ function mReset() {
   ['mCliente', 'mUbicacion', 'mHorasVal', 'mHoroIni', 'mHoroFin', 'mTarifa', 'mDieselL', 'mDieselM', 'mNotas', 'mHIni', 'mHFin'].forEach(id => document.getElementById(id).value = '');
   delete document.getElementById('mHorasVal').dataset.edit; delete document.getElementById('mTarifa').dataset.edit;
   mCardActiva = null;
+  mEditId = null; document.getElementById('mEditBanner').classList.add('hidden');
   mComidaMin = 0; mTrasMin = 0; mComidaManual = false; document.getElementById('mTrasOtro').value = ''; document.getElementById('mResumenHoras').textContent = ''; mRefrescarTiempos();
   document.getElementById('mViajesList').innerHTML = '';
   mRenderObras();
@@ -1524,7 +1617,8 @@ async function mRegistrar() {
   }
   const b = document.getElementById('mBtn'); b.disabled = true; b.textContent = 'Guardando...';
   try {
-    await api('rpc/registrar_reporte_maquinaria', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p }) });
+    if (mEditId) await api('rpc/editar_reporte_maquinaria', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: mEditId, p }) });
+    else await api('rpc/registrar_reporte_maquinaria', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p }) });
     const idxCard = mCardActiva;
     mReset(); mHistorial();
     if (idxCard != null && mPend[idxCard]) { mPend[idxCard].done = true; mRenderPend(); document.getElementById('mDictado').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -1532,11 +1626,11 @@ async function mRegistrar() {
     showTmpError('mError', '✓ Reporte guardado.'); setTimeout(() => ok.style.cssText = '', 5000);
   } catch (e) {
     const t = e.message || '';
-    const m = t.match(/MAQ_TRASLAPE: ([^"]+)/) || t.match(/TRASLAPE: ([^"]+)/) || t.match(/YA_EXISTE: ([^"]+)/) || t.match(/HORARIO: ([^"]+)/);
+    const m = t.match(/MAQ_TRASLAPE: ([^"]+)/) || t.match(/TRASLAPE: ([^"]+)/) || t.match(/YA_EXISTE: ([^"]+)/) || t.match(/HORARIO: ([^"]+)/) || t.match(/(?:SIN_PERMISO|CONCILIADO|REEMBOLSADO|NO_EXISTE|TARJETA): ([^"]+)/);
     let msg = m ? m[1] : 'Error al guardar. Intenta de nuevo.';
     if (/TRASLAPE/.test(t) && !/MAQ_TRASLAPE/.test(t)) { const cod = (t.match(/TRASLAPE: (\S+)/) || [])[1]; const per = PERSONAL.find(x => x.codigo === cod); if (per) msg = msg.replace(cod, per.nombre); msg += '. Un operador no puede estar en dos lugares a la misma hora; revisa el horario.'; }
     showTmpError('mError', msg);
-    b.disabled = false; b.innerHTML = '✓ Guardar reporte';
+    b.disabled = false; b.innerHTML = mEditId ? '✓ Guardar cambios' : '✓ Guardar reporte';
   }
 }
 // ── DICTADO DE REPORTES DE MAQUINARIA ──
@@ -1667,17 +1761,67 @@ function mCargarReporte(i) {
   mAutoHoras();
   document.getElementById('mFecha').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+function mPuedeEditar(r) {
+  if (!PERFIL) return false;
+  if (PERFIL.es_admin) return true;
+  return r.capturado_por === PERFIL.user_id && (Date.now() - new Date(r.created_at).getTime()) < SIETE_DIAS;
+}
+async function mEditar(id) {
+  let r;
+  try { r = (await api('bitacora_maquinaria?select=*,bitacora_viajes(material,viajes,m3,origen,destino,km)&id=eq.' + id))[0]; }
+  catch (e) { return showTmpError('mError', 'No se pudo cargar el reporte.'); }
+  if (!r) return;
+  mReset();
+  mEditId = id;
+  const set = (k, v) => { if (v != null && v !== '') document.getElementById(k).value = v; };
+  const maq = MAQS.find(m => m.activo_codigo === r.activo_codigo); if (maq) { mMaq = maq; mRenderMaq(); }
+  set('mFecha', r.fecha);
+  mSetEstado(r.estado);
+  if (r.estado === 'trabajo') {
+    const sel = document.getElementById('mObra');
+    if (r.codigo_obra && ![...sel.options].some(o => o.value === r.codigo_obra)) sel.insertAdjacentHTML('afterbegin', `<option value="${esc(r.codigo_obra)}">${esc(r.cliente || r.codigo_obra)}</option>`);
+    sel.value = r.codigo_obra || ''; mObraCambio(sel.value);
+    set('mUbicacion', r.ubicacion);
+    if (r.operador_codigo) { const op = document.getElementById('mOperador'); if (![...op.options].some(o => o.value === r.operador_codigo)) op.insertAdjacentHTML('beforeend', `<option value="${r.operador_codigo}">${esc(((PERSONAL.find(p => p.codigo === r.operador_codigo) || {}).nombre) || r.operador_codigo)}</option>`); op.value = r.operador_codigo; }
+    set('mHIni', r.hora_inicio ? r.hora_inicio.slice(0, 5) : ''); set('mHFin', r.hora_fin ? r.hora_fin.slice(0, 5) : '');
+    mComidaMin = r.comida_min || 0; mComidaManual = true; mTrasMin = r.traslado_min || 0;
+    if (![0, 15, 30, 45, 60].includes(mTrasMin)) document.getElementById('mTrasOtro').value = mTrasMin;
+    mRefrescarTiempos();
+    if (r.horas != null) { set('mHorasVal', r.horas); document.getElementById('mHorasVal').dataset.edit = 1; }
+    set('mHoroIni', r.horometro_inicio); set('mHoroFin', r.horometro_fin);
+    if (r.actividad && [...document.getElementById('mActividad').options].some(o => o.value === r.actividad)) document.getElementById('mActividad').value = r.actividad;
+    if (r.tarifa_tipo) document.getElementById('mTarifaTipo').value = r.tarifa_tipo;
+    if (r.tarifa != null) { set('mTarifa', r.tarifa); document.getElementById('mTarifa').dataset.edit = 1; }
+    if (mMaq && mMaq.tipo_reporte === 'viajes') {
+      const lista = document.getElementById('mViajesList'); lista.innerHTML = '';
+      (r.bitacora_viajes || []).forEach(v => {
+        mAddViaje(); const row = lista.lastElementChild;
+        row.querySelector('.vMat').value = MATERIALES.includes(v.material) ? v.material : 'Otro';
+        row.querySelector('.vNum').value = v.viajes || ''; row.querySelector('.vM3').value = v.m3 || '';
+        row.querySelector('.vOri').value = v.origen || ''; row.querySelector('.vDes').value = v.destino || ''; row.querySelector('.vKm').value = v.km || '';
+      });
+      if (!lista.children.length) mAddViaje();
+    }
+  }
+  set('mDieselL', r.diesel_litros); set('mDieselM', r.diesel_monto);
+  mSetDiesel(r.diesel_metodo || 'qr');
+  set('mNotas', r.notas);
+  document.getElementById('mEditBanner').classList.remove('hidden');
+  document.getElementById('mBtn').innerHTML = '✓ Guardar cambios';
+  document.getElementById('mEditBanner').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 async function mHistorial() {
   const cont = document.getElementById('mHistorial');
   try {
-    const reps = await api('bitacora_maquinaria?select=fecha,hora_inicio,hora_fin,activo_codigo,estado,codigo_obra,cliente,operador_codigo,horas,actividad,ubicacion,comida_min,traslado_min,diesel_monto,bitacora_viajes(material,viajes,m3)&order=fecha.desc,created_at.desc&limit=10');
+    const reps = mReps = await api('bitacora_maquinaria?select=id,capturado_por,created_at,fecha,hora_inicio,hora_fin,activo_codigo,estado,codigo_obra,cliente,operador_codigo,horas,actividad,ubicacion,comida_min,traslado_min,diesel_monto,bitacora_viajes(material,viajes,m3)&order=fecha.desc,created_at.desc&limit=10');
     if (!reps.length) { cont.innerHTML = '<div class="saldo-loading">Aún no hay reportes.</div>'; return; }
     const nomMaq = c => (MAQS.find(m => m.activo_codigo === c) || {}).nombre_corto || c;
     const nomPer = c => ((PERSONAL.find(p => p.codigo === c) || {}).nombre || '').split(' ').slice(0, 2).join(' ');
     cont.innerHTML = reps.map(r => {
       let det = r.estado === 'trabajo' ? (r.horas ? `${r.horas} h · ${r.actividad || ''}` : (r.bitacora_viajes || []).map(v => `${v.viajes} viajes ${v.material} (${v.m3} m³)`).join(', ')) : (r.estado === 'taller' ? 'En taller' : 'No trabajó');
       return `<div class="rep-item"><b>${r.fecha} · ${esc(nomMaq(r.activo_codigo))}</b> — ${esc(det)}
-        <div class="rep-meta">${esc(r.cliente || r.codigo_obra || '')}${r.ubicacion ? ' · ' + esc(r.ubicacion) : ''}${r.operador_codigo ? ' · ' + esc(nomPer(r.operador_codigo)) : ''}${r.hora_inicio ? ' · ' + r.hora_inicio.slice(0, 5) + '–' + r.hora_fin.slice(0, 5) : ''}${r.comida_min ? ' · comida ' + r.comida_min + ' min' : ''}${r.traslado_min ? ' · traslado ' + r.traslado_min + ' min' : ''}${r.diesel_monto ? ' · diésel $' + fmt(r.diesel_monto) : ''}</div></div>`;
+        <div class="rep-meta">${esc(r.cliente || r.codigo_obra || '')}${r.ubicacion ? ' · ' + esc(r.ubicacion) : ''}${r.operador_codigo ? ' · ' + esc(nomPer(r.operador_codigo)) : ''}${r.hora_inicio ? ' · ' + r.hora_inicio.slice(0, 5) + '–' + r.hora_fin.slice(0, 5) : ''}${r.comida_min ? ' · comida ' + r.comida_min + ' min' : ''}${r.traslado_min ? ' · traslado ' + r.traslado_min + ' min' : ''}${r.diesel_monto ? ' · diésel $' + fmt(r.diesel_monto) : ''}</div>
+        ${mPuedeEditar(r) ? `<button class="link-btn" onclick="mEditar('${r.id}')">✎ Editar</button>` : ''}</div>`;
     }).join('');
   } catch (e) { cont.innerHTML = '<div class="saldo-loading">No se pudo cargar.</div>'; }
 }
@@ -1739,5 +1883,26 @@ document.getElementById('nuevaPassForm').addEventListener('submit', async (e) =>
   if (await ensureSession()) await iniciarApp(); else showLogin();
 })();
 </script>
+<!-- Modal: editar gasto -->
+<div id="gModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;overflow-y:auto;padding:24px 12px">
+  <div style="background:#fff;max-width:460px;margin:0 auto;border-radius:16px;padding:18px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b id="gTitulo">Editar gasto</b><button class="link-btn" onclick="gCerrar()">✕ Cerrar</button></div>
+    <div id="gInfo" style="font-size:12px;color:var(--text-secondary);margin-bottom:10px"></div>
+    <div class="field-group"><div class="label">Fecha</div><input type="date" id="gFecha"></div>
+    <div class="field-group"><div class="label">Monto ($)</div><input type="number" id="gMonto" step="0.01" min="0"></div>
+    <div class="field-group"><div class="label">Proveedor</div><input type="text" id="gProveedor"></div>
+    <div class="field-group"><div class="label">Concepto</div><input type="text" id="gConcepto"></div>
+    <div class="field-group"><div class="label">Categoría</div><select id="gCategoria"></select></div>
+    <div class="field-group"><div class="label">Obra / Proyecto</div><select id="gObra"></select>
+      <div style="display:flex;gap:8px;margin-top:6px"><input type="text" id="gObraCod" placeholder="Código de otra obra" autocomplete="off" style="text-transform:uppercase;flex:1">
+      <button type="button" class="btn-secondary" style="width:auto;margin-top:0;padding:0 14px" onclick="gBuscarObra()">Buscar</button></div>
+      <div id="gObraMsg" style="font-size:12px;margin-top:4px"></div></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:12px"><input type="checkbox" id="gFactura" style="width:18px;height:18px"> Tiene factura</label>
+    <div class="error-msg" id="gError"></div>
+    <button class="btn-primary" id="gBtn" onclick="gGuardar()">✓ Guardar cambios</button>
+    <button class="btn-secondary" id="gBtnDel" onclick="gEliminar()" style="color:#c0392b;border-color:#e3b5ae">🗑 Borrar este gasto</button>
+    <div style="font-size:11px;color:var(--text-secondary);margin-top:8px">Si lo registraste con el método de pago equivocado (efectivo en vez de tarjeta o al revés), bórralo y vuelve a capturarlo.</div>
+  </div>
+</div>
 </body>
 </html>
