@@ -378,7 +378,13 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           <b>Editando reporte</b> — corrige lo necesario y guarda. La herramienta que llegó o se retiró no se modifica aquí.
           <div><button class="link-btn" onclick="rReset()">✕ Cancelar edición</button></div></div>
         <div class="field-group"><div class="label">Fecha</div><input type="date" id="rFecha"></div>
-        <div class="field-group"><div class="label">Obra o bodega</div><select id="rObra" onchange="rRenderActivos()"></select></div>
+        <div class="field-group"><div class="label">Obra o bodega</div><select id="rObra" onchange="rRenderActivos()"></select>
+          <button type="button" class="link-btn" onclick="document.getElementById('rObraExtForm').classList.toggle('hidden'); document.getElementById('rObraExtCod').focus()">¿La obra no aparece? Escribe su código</button>
+          <div id="rObraExtForm" class="hidden" style="display:flex;gap:8px;margin-top:4px">
+            <input type="text" id="rObraExtCod" placeholder="Ej. MMTOOA26-01" autocomplete="off" style="text-transform:uppercase;flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();rBuscarObra()}">
+            <button type="button" class="btn-secondary" style="width:auto;margin-top:0;padding:0 14px" onclick="rBuscarObra()">Buscar</button>
+          </div>
+          <div id="rObraExtMsg" style="font-size:12px;margin-top:4px"></div></div>
 
         <div class="field-group"><div class="label">Horario general del día</div>
           <div class="viaje-grid" style="margin-top:0"><input type="time" id="rHIni" value="08:00" onchange="rHorarioGeneral()"><input type="time" id="rHFin" value="17:00" onchange="rHorarioGeneral()"></div>
@@ -1242,6 +1248,7 @@ function rReset() {
   rSel = {}; rDesglose = {}; rUso = {}; rLlegan = new Set(); rSalen = new Set();
   rEditId = null;
   document.getElementById('rEditBanner').classList.add('hidden');
+  document.getElementById('rObraExtMsg').textContent = '';
   document.getElementById('rLleganGroup').classList.remove('hidden');
   const obras = proyectosCache.filter(p => !p.fijo && p.unidad_negocio !== 'Constructora EOMA');
   const sel = document.getElementById('rObra'), prev = sel.value;
@@ -1251,6 +1258,23 @@ function rReset() {
   if (obras.some(o => o.codigo === prev) || UBICS.some(u => u.codigo === prev)) sel.value = prev;
   rRenderPersonal(); rRenderActivos(); rUbicaciones();
   const b = document.getElementById('rBtn'); b.disabled = false; b.textContent = '✓ Guardar reporte del día';
+}
+// Obra que no está en la lista del residente (apoyo en otra obra): se busca por código exacto
+async function rBuscarObra() {
+  const inp = document.getElementById('rObraExtCod'), msg = document.getElementById('rObraExtMsg');
+  const cod = inp.value.trim().toUpperCase();
+  if (!cod) return;
+  msg.style.color = 'var(--text-secondary)'; msg.textContent = 'Buscando...';
+  let r = [];
+  try { r = await api('rpc/buscar_codigo_obra', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_codigo: cod }) }); }
+  catch (e) { msg.style.color = '#c0392b'; msg.textContent = 'No se pudo buscar. Intenta de nuevo.'; return; }
+  if (!r.length) { msg.style.color = '#c0392b'; msg.textContent = `No existe una obra activa con el código ${cod}. Revisa el código con Jorge.`; return; }
+  const p = r[0], sel = document.getElementById('rObra');
+  if (!proyectosCache.some(x => x.codigo === p.codigo)) proyectosCache.push(Object.assign({ externa: true }, p));
+  if (![...sel.options].some(o => o.value === p.codigo)) sel.querySelector('optgroup').insertAdjacentHTML('beforeend', `<option value="${p.codigo}">${esc(etiquetaObra(p))}</option>`);
+  sel.value = p.codigo; rRenderActivos();
+  inp.value = ''; document.getElementById('rObraExtForm').classList.add('hidden');
+  msg.style.color = 'var(--text-secondary)'; msg.textContent = `✓ ${etiquetaObra(p)} (obra fuera de tu lista)`;
 }
 function rHorarioGeneral() {
   const a = document.getElementById('rHIni').value, b = document.getElementById('rHFin').value;
