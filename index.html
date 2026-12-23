@@ -44,6 +44,9 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 .main-nav { display: grid; border-bottom: 1px solid var(--border); }
 .main-nav.two-cols { grid-template-columns: 1fr 1fr; }
 .main-nav.three-cols { grid-template-columns: 1fr 1fr 1fr; }
+.main-nav.four-cols { grid-template-columns: repeat(4, 1fr); }
+.main-nav.four-cols .nav-btn { font-size: 12px; padding: 8px 2px; }
+.main-nav.four-cols .nav-ico { display: block; font-size: 16px; margin-bottom: 1px; }
 .nav-btn { padding: 11px 6px; text-align: center; font-size: 13px; font-weight: 500; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; background: none; border-top: none; border-left: none; border-right: none; font-family: inherit; }
 .nav-btn.active { color: var(--orange-dark); border-bottom-color: var(--orange); font-weight: 600; }
 
@@ -168,6 +171,14 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
 .rep-item { padding: 10px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
 .rep-item b { font-weight: 600; }
 .rep-meta { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+.dia-nav { display: flex; gap: 8px; margin-bottom: 6px; }
+.dia-nav input { flex: 1; min-width: 0; text-align: center; }
+.dia-nav button { width: 46px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); font-size: 20px; color: var(--text); cursor: pointer; font-family: inherit; }
+.dia-nav button:disabled { opacity: 0.3; }
+.dia-total { display: flex; justify-content: space-between; align-items: center; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-top: 10px; }
+.dia-total b { font-size: 18px; }
+#dContent .historial-monto.gasto { color: var(--orange-dark); }
+.dia-aviso { font-size: 12px; color: #8a6d3b; background: #fffbe6; border: 1px solid #f0e2a8; border-radius: 10px; padding: 8px 10px; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -220,11 +231,12 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
       <button class="unit-btn" data-u="PRS Construcciones" onclick="elegirUnidad('PRS Construcciones')">PRS</button>
       <button class="unit-btn" data-u="Constructora EOMA" onclick="elegirUnidad('Constructora EOMA')">EOMA</button>
     </div>
-    <div class="main-nav two-cols" id="mainNav">
-      <button class="nav-btn active" data-tab="gasto" onclick="showMainTab('gasto')">📝 Gasto</button>
-      <button class="nav-btn hidden" data-tab="maq" id="navMaq" onclick="showMainTab('maq')">🚜 Maquinaria</button>
-      <button class="nav-btn hidden" data-tab="rec" id="navRec" onclick="showMainTab('rec')">👷 Recursos</button>
-      <button class="nav-btn" data-tab="saldos" onclick="showMainTab('saldos')">💰 Caja</button>
+    <div class="main-nav three-cols" id="mainNav">
+      <button class="nav-btn active" data-tab="gasto" onclick="showMainTab('gasto')"><span class="nav-ico">📝</span> Gasto</button>
+      <button class="nav-btn hidden" data-tab="maq" id="navMaq" onclick="showMainTab('maq')"><span class="nav-ico">🚜</span> Maquinaria</button>
+      <button class="nav-btn hidden" data-tab="rec" id="navRec" onclick="showMainTab('rec')"><span class="nav-ico">👷</span> Recursos</button>
+      <button class="nav-btn" data-tab="dia" onclick="dVer(hoyISO())"><span class="nav-ico">📋</span> Registrado</button>
+      <button class="nav-btn" data-tab="saldos" onclick="showMainTab('saldos')"><span class="nav-ico">💰</span> Caja</button>
     </div>
     <div class="status-bar"><div class="status-fill" id="statusFill"></div></div>
     <div id="repartoBanner" class="hidden" style="margin:12px 1.25rem 0;padding:12px;border-radius:12px;border:1.5px solid #FEE002;background:#FFF8CC">
@@ -335,6 +347,7 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           <div class="field-group">
             <div class="label">Fecha</div>
             <input type="date" id="fFecha">
+            <button type="button" class="link-btn" onclick="dVer(document.getElementById('fFecha').value || hoyISO())">📋 Ver lo que ya registré ese día</button>
           </div>
           <div class="field-group">
             <div class="toggle-row" onclick="toggleFactura()">
@@ -363,6 +376,19 @@ input[type="date"], input[type="email"], input[type="password"] { width: 100%; p
           <div class="success-card" id="successCard"></div>
           <button class="btn-primary" onclick="nuevoGasto()">+ Registrar otro gasto</button>
         </div>
+      </div>
+    </div>
+
+    <!-- ── TAB REGISTRADO (consulta por día) ── -->
+    <div id="tabDia" class="hidden">
+      <div class="screen">
+        <div class="label">¿Qué día quieres revisar?</div>
+        <div class="dia-nav">
+          <button type="button" onclick="dMover(-1)" aria-label="Día anterior">‹</button>
+          <input type="date" id="dFecha" onchange="dVer(this.value || hoyISO())">
+          <button type="button" id="dSig" onclick="dMover(1)" aria-label="Día siguiente">›</button>
+        </div>
+        <div id="dContent"><div class="saldo-loading">Cargando...</div></div>
       </div>
     </div>
 
@@ -601,6 +627,7 @@ async function iniciarApp() {
   document.getElementById('headerName').textContent = PERFIL.nombre.split(' ')[0];
   document.getElementById('headerSub').textContent = PERFIL.es_admin ? 'Administrador' : `${CAJAS.length} caja${CAJAS.length === 1 ? '' : 's'}`;
 
+  dFecha = null;
   revisarReparto();
   const unidades = misUnidades();
   document.getElementById('unitBar').classList.toggle('hidden', unidades.length < 2);
@@ -651,7 +678,7 @@ function elegirUnidad(u, inicial) {
   const rec = u === 'PRS Construcciones' && tieneRecursos();
   document.getElementById('navMaq').classList.toggle('hidden', !maq);
   document.getElementById('navRec').classList.toggle('hidden', !rec);
-  document.getElementById('mainNav').className = 'main-nav ' + (maq || rec ? 'three-cols' : 'two-cols');
+  document.getElementById('mainNav').className = 'main-nav ' + (maq || rec ? 'four-cols' : 'three-cols');
   const mias = misCajas();
   cajaSel = mias.length ? mias[0] : null;
   renderCajaChips();
@@ -767,9 +794,11 @@ function showMainTab(tab) {
   document.getElementById('tabSaldos').classList.toggle('hidden', tab !== 'saldos');
   document.getElementById('tabMaq').classList.toggle('hidden', tab !== 'maq');
   document.getElementById('tabRec').classList.toggle('hidden', tab !== 'rec');
-  if (tab === 'rec') rInit();
+  document.getElementById('tabDia').classList.toggle('hidden', tab !== 'dia');
   if (tab === 'saldos') cargarSaldos();
-  if (tab === 'maq') mInit();
+  if (tab === 'dia') dCargar();
+  if (tab === 'rec') return rInit();
+  if (tab === 'maq') return mInit();
 }
 
 // ── SALDOS / ARQUEO / ENTREGAS ──
@@ -877,6 +906,101 @@ async function cargarSaldos() {
   }
 }
 
+// ── REGISTRADO: todo lo capturado de un día, de las dos empresas ──
+// Junta lo que tiene fecha de ese día y lo que se capturó ese día con otra fecha. Lo que cada quien ve lo limita la base (RLS).
+let dFecha = null, dTurno = 0, dRecs = [];
+const NO_ES_GASTO = ['entrega_a_caja_chica', 'entre_empresas', 'ajuste'];
+function dVer(f) { dFecha = f > hoyISO() ? hoyISO() : f; showMainTab('dia'); }
+function dMover(n) { const d = new Date(dFecha + 'T12:00:00'); d.setDate(d.getDate() + n); dVer(mISO(d)); }
+function dNombreEmpresa(u) { return u === 'Constructora EOMA' ? 'EOMA' : 'PRS'; }
+function dCapturado(r) {
+  if (!r.created_at) return '';
+  const c = new Date(r.created_at);
+  return `capturado ${mISO(c) === r.fecha ? '' : 'el ' + mFechaLarga(mISO(c)) + ' '}${String(c.getHours()).padStart(2, '0')}:${String(c.getMinutes()).padStart(2, '0')}`;
+}
+async function dCargar() {
+  const cont = document.getElementById('dContent'), f = dFecha = dFecha || hoyISO(), turno = ++dTurno;
+  document.getElementById('dFecha').value = f; document.getElementById('dFecha').max = hoyISO();
+  document.getElementById('dSig').disabled = f >= hoyISO();
+  cont.innerHTML = '<div class="saldo-loading">Cargando...</div>';
+  const ini = new Date(f + 'T00:00:00'), fin = new Date(ini); fin.setDate(fin.getDate() + 1);
+  const filtro = `or=(fecha.eq.${f},and(capturado_por.not.is.null,created_at.gte."${ini.toISOString()}",created_at.lt."${fin.toISOString()}"))&order=created_at.desc`;
+  let fallas = 0;
+  const pedir = (si, ruta) => si ? api(`${ruta}&${filtro}`).catch(e => { console.error(e); fallas++; return []; }) : [];
+  const [efe, tar, bid, maq, rec, maqs] = await Promise.all([
+    pedir(true, 'movimientos_efectivo?select=id,fecha,tipo,origen,monto,concepto,proveedor,codigo,categoria,con_factura,caja_id,capturado_por,created_at'),
+    pedir(true, 'gastos_tarjeta?select=id,fecha,monto,proveedor,concepto,codigo,categoria,responsable,unidad_negocio,con_factura,conciliado,origen,capturado_por,created_at,bitacora_id,tarjetas_pago(nombre)'),
+    pedir(true, 'cargas_bidones?select=id,fecha,codigo,litros,notas,responsable,created_at'),
+    pedir(tieneMaquinaria(), 'bitacora_maquinaria?select=id,capturado_por,created_at,fecha,hora_inicio,hora_fin,activo_codigo,estado,codigo_obra,cliente,horas,actividad,ubicacion,diesel_monto,bitacora_viajes(material,viajes,m3)'),
+    pedir(tieneRecursos(), 'reporte_recursos?select=id,fecha,codigo_obra,notas,capturado_por,created_at,reporte_recursos_personal(rh_codigo,hora_inicio,hora_fin),uso_maquinaria(activo_codigo,horas),movimientos_activos(activo_codigo,destino)'),
+    tieneMaquinaria() ? api('maquinaria_reportable?select=activo_codigo,nombre_corto').catch(() => []) : []
+  ]);
+  if (turno !== dTurno) return; // ya se pidió otro día
+  dRecs = rec;
+  const caja = id => CAJAS.find(c => c.caja_id === id) || {};
+  const nomMaq = c => (maqs.find(m => m.activo_codigo === c) || {}).nombre_corto || c;
+  const quien = i => PERFIL.es_admin && i ? ' · ' + (NOMBRES_CORTOS[i] || i) : '';
+  const otra = r => r.fecha !== f ? `<div class="rep-meta" style="color:#8a6d3b;font-weight:600">Tiene fecha del ${mFechaLarga(r.fecha)}</div>` : '';
+  const fila = o => `<div class="historial-item"><div class="historial-left"><div class="historial-dot ${o.ing ? 'entrega' : 'gasto'}"></div><div>
+      <div class="historial-desc">${esc(o.desc)}${o.r.con_factura ? '<span class="badge-factura">factura</span>' : ''}</div>
+      <div class="historial-meta">${[...o.meta, dCapturado(o.r)].filter(Boolean).map(esc).join(' · ')}</div>${otra(o.r)}${o.btn || ''}</div></div>
+      <div class="historial-monto ${o.ing ? 'entrega' : 'gasto'}" style="white-space:nowrap;padding-left:8px">${o.valor}</div></div>`;
+  const editar = (tabla, r, u) => { G_HIST[tabla + ':' + r.id] = r; return gPuedeEditar(tabla, r) ? `<button class="link-btn" style="padding:2px 0" onclick="gEditar('${tabla}','${r.id}','${u}')">✎ Editar</button>` : ''; };
+
+  const gastos = [], otros = [];
+  let total = 0;
+  efe.forEach(r => {
+    const c = caja(r.caja_id), ing = r.tipo === 'ingreso', esGasto = !ing && !NO_ES_GASTO.includes(r.origen);
+    if (esGasto && r.fecha === f) total += Number(r.monto);
+    (esGasto ? gastos : otros).push({ r, html: fila({ r, ing, desc: [r.proveedor, r.concepto].filter(Boolean).join(' — ') || r.origen.replace(/_/g, ' '),
+      meta: [dNombreEmpresa(c.unidad_negocio), '💵 ' + (c.nombre || 'Efectivo'), etiquetaCodigo(r.codigo), r.categoria], valor: `${ing ? '+' : ''}$${fmt(r.monto)}`, btn: editar('efectivo', r, c.unidad_negocio) }) });
+  });
+  tar.forEach(r => {
+    if (r.fecha === f) total += Number(r.monto);
+    const pj = r.origen === 'pagado_por_jorge';
+    gastos.push({ r, html: fila({ r, desc: [r.proveedor, r.concepto].filter(Boolean).join(' — ') || (pj ? 'Gasto pagado por Jorge' : 'Gasto con tarjeta'),
+      meta: [dNombreEmpresa(r.unidad_negocio), pj ? '🏦 Pagó Jorge' : '💳 ' + ((r.tarjetas_pago || {}).nombre || 'Tarjeta') + quien(r.responsable), etiquetaCodigo(r.codigo), r.categoria], valor: '$' + fmt(r.monto), btn: editar('tarjeta', r, r.unidad_negocio) }) });
+  });
+  bid.forEach(r => gastos.push({ r, html: fila({ r, desc: 'Bidones con QR' + (r.notas ? ' — ' + r.notas : ''), meta: ['PRS', '⛽ QR prepago' + quien(r.responsable), etiquetaCodigo(r.codigo)], valor: r.litros + ' L' }) }));
+  const orden = l => l.sort((a, b) => (b.r.fecha === f) - (a.r.fecha === f) || String(b.r.created_at).localeCompare(String(a.r.created_at))).map(x => x.html).join('');
+
+  let html = `<div class="dia-total"><span style="font-size:13px;color:var(--text-secondary)">Gastos del ${mFechaLarga(f)}</span><b>$${fmt(total)}</b></div>`;
+  if (fallas) html += '<div class="dia-aviso">No se pudo cargar una parte de la información. Vuelve a abrir el día antes de concluir que algo falta.</div>';
+  html += `<div class="saldo-section-title">Gastos registrados (${gastos.length})</div>` + (orden(gastos) || `<div class="saldo-loading" style="padding:1rem">${fallas ? 'Sin datos para mostrar.' : 'No hay gastos registrados de este día.'}</div>`);
+  if (otros.length) html += `<div class="saldo-section-title">Entregas y ajustes de caja (${otros.length})</div>` + orden(otros);
+  if (tieneMaquinaria()) {
+    html += `<div class="saldo-section-title">Reportes de maquinaria EOMA (${maq.length})</div>` + (maq.map(r => {
+      const det = r.estado === 'trabajo' ? (r.horas ? `${r.horas} h · ${r.actividad || ''}` : (r.bitacora_viajes || []).map(v => `${v.viajes} viajes ${v.material} (${v.m3} m³)`).join(', ')) : (r.estado === 'taller' ? 'En taller' : 'No trabajó');
+      return `<div class="rep-item"><b>${esc(nomMaq(r.activo_codigo))}</b> — ${esc(det)}
+        <div class="rep-meta">${[r.cliente || r.codigo_obra, r.ubicacion, r.hora_inicio && r.hora_fin ? r.hora_inicio.slice(0, 5) + '–' + r.hora_fin.slice(0, 5) : '', r.diesel_monto ? 'diésel $' + fmt(r.diesel_monto) : '', dCapturado(r)].filter(Boolean).map(esc).join(' · ')}</div>${otra(r)}
+        ${mPuedeEditar(r) ? `<button class="link-btn" onclick="dEditarMaq('${r.id}')">✎ Editar</button>` : ''}</div>`;
+    }).join('') || '<div class="saldo-loading" style="padding:1rem">Sin reportes de maquinaria.</div>');
+  }
+  if (tieneRecursos()) {
+    html += `<div class="saldo-section-title">Reportes de recursos PRS (${rec.length})</div>` + (rec.map(r => {
+      const n = (r.reporte_recursos_personal || []).length;
+      return `<div class="rep-item"><b>${esc(etiquetaCodigo(r.codigo_obra) || r.codigo_obra)}</b> — ${n} persona${n === 1 ? '' : 's'}
+        <div class="rep-meta">${[r.notas, dCapturado(r)].filter(Boolean).map(esc).join(' · ')}</div>${otra(r)}
+        ${rPuedeEditar(r) ? `<button class="link-btn" onclick="dEditarRec('${r.id}')">✎ Editar</button>` : ''}</div>`;
+    }).join('') || '<div class="saldo-loading" style="padding:1rem">Sin reportes de recursos.</div>');
+  }
+  cont.innerHTML = html;
+}
+// Los reportes se corrigen en su propio formulario
+async function dEditarMaq(id) {
+  if (!esEoma()) elegirUnidad('Constructora EOMA');
+  await showMainTab('maq');
+  if (mListo) mEditar(id);
+}
+async function dEditarRec(id) {
+  const r = dRecs.find(x => x.id === id);
+  if (UNIDAD !== 'PRS Construcciones') elegirUnidad('PRS Construcciones');
+  await showMainTab('rec');
+  if (!rListo) return;
+  if (r && !rReps.some(x => x.id === id)) rReps = [...rReps, r];
+  rEditar(id);
+}
+
 // ── EDITAR GASTOS (efectivo y tarjeta) ──
 // Quien capturó puede corregir dentro de 7 días; el admin, siempre. El diésel de maquinaria se corrige desde su reporte.
 let G_HIST = {}, gSel = null;
@@ -892,9 +1016,9 @@ function gPuedeEditar(tabla, r) {
   const dueno = tabla === 'efectivo' ? (CAJAS.find(c => c.caja_id === r.caja_id) || {}).responsable : r.responsable;
   return dueno === PERFIL.iniciales;
 }
-function gEditar(tabla, id) {
+function gEditar(tabla, id, unidad) {
   const r = G_HIST[tabla + ':' + id]; if (!r) return;
-  gSel = { tabla, id };
+  gSel = { tabla, id, eoma: (unidad || UNIDAD) === 'Constructora EOMA' };
   document.getElementById('gTitulo').textContent = tabla === 'efectivo' ? 'Editar gasto en efectivo' : 'Editar gasto con tarjeta';
   document.getElementById('gInfo').textContent = tabla === 'efectivo' ? 'Al cambiar el monto se ajusta solo el saldo de la caja.' : 'No descuenta de ninguna caja.';
   document.getElementById('gFecha').value = r.fecha;
@@ -913,9 +1037,9 @@ function gEditar(tabla, id) {
   document.getElementById('gModal').classList.remove('hidden');
 }
 function gRenderObras(actual) {
-  const lista = proyectosCache.filter(p => esEoma() ? p.eoma : (!p.eoma && (p.fijo || p.unidad_negocio !== 'Constructora EOMA')));
+  const lista = proyectosCache.filter(p => gSel.eoma ? p.eoma : (!p.eoma && (p.fijo || p.unidad_negocio !== 'Constructora EOMA')));
   const sel = document.getElementById('gObra');
-  let html = `<option value="">${esEoma() ? 'Sin obra (gasto general EOMA)' : 'Sin obra'}</option>` + lista.map(p => `<option value="${p.codigo}">${esc(etiquetaObra(p))}</option>`).join('');
+  let html = `<option value="">${gSel.eoma ? 'Sin obra (gasto general EOMA)' : 'Sin obra'}</option>` + lista.map(p => `<option value="${p.codigo}">${esc(etiquetaObra(p))}</option>`).join('');
   if (actual && !lista.some(p => p.codigo === actual)) html += `<option value="${esc(actual)}">${esc(etiquetaCodigo(actual))}</option>`;
   sel.innerHTML = html; sel.value = actual || '';
 }
@@ -930,6 +1054,8 @@ async function gBuscarObra() {
   gRenderObras(p.codigo);
   msg.style.color = 'var(--text-secondary)'; msg.textContent = '✓ ' + etiquetaObra(p);
 }
+// Después de editar o borrar se recarga la pestaña donde está el usuario
+function gRefrescar() { if (document.getElementById('tabDia').classList.contains('hidden')) cargarSaldos(); else dCargar(); }
 function gCerrar() { document.getElementById('gModal').classList.add('hidden'); gSel = null; }
 function gMsgError(e, def) {
   const t = e.message || '';
@@ -944,11 +1070,11 @@ async function gGuardar() {
   if (!p.fecha) return showTmpError('gError', 'Indica la fecha.');
   if (p.fecha > hoyISO()) return showTmpError('gError', 'La fecha no puede ser futura.');
   if (!(p.monto > 0)) return showTmpError('gError', 'Indica un monto válido.');
-  if (!p.codigo && !esEoma()) return showTmpError('gError', 'Selecciona la obra o proyecto.');
+  if (!p.codigo && !gSel.eoma) return showTmpError('gError', 'Selecciona la obra o proyecto.');
   const b = document.getElementById('gBtn'); b.disabled = true; b.textContent = 'Guardando...';
   try {
     await api('rpc/editar_gasto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_tabla: gSel.tabla, p_id: gSel.id, p }) });
-    gCerrar(); cargarSaldos();
+    gCerrar(); gRefrescar();
   } catch (e) { showTmpError('gError', gMsgError(e, 'No se pudo guardar. Intenta de nuevo.')); b.disabled = false; b.textContent = '✓ Guardar cambios'; }
 }
 async function gEliminar() {
@@ -956,7 +1082,7 @@ async function gEliminar() {
   const d = document.getElementById('gBtnDel'); d.disabled = true;
   try {
     await api('rpc/eliminar_gasto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_tabla: gSel.tabla, p_id: gSel.id }) });
-    gCerrar(); cargarSaldos();
+    gCerrar(); gRefrescar();
   } catch (e) { showTmpError('gError', gMsgError(e, 'No se pudo borrar. Intenta de nuevo.')); d.disabled = false; }
 }
 
